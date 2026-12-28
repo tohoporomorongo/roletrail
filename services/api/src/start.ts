@@ -1,30 +1,28 @@
-import { HOST, readConfig } from "./config.js";
+import { HOST, PORT } from "./config.js";
 import { pool } from "./database.js";
-import { startPython } from "./python.js";
 import { closeRedis } from "./redis.js";
 import { createApp } from "./server.js";
 
-const config = readConfig();
-const server = createApp(config);
+const app = await createApp();
+async function shutdown() {
+  await app.close();
+  closeRedis();
+  await pool.end();
+}
 
-server.on("close", closeRedis);
-
-server.on("error", (error: NodeJS.ErrnoException) => {
-  if (error.code !== "EADDRINUSE") throw error;
-  console.error(
-    `Port ${config.port} is already in use. Stop the running server with Ctrl+C or set PORT to a free port.`,
-  );
+try {
+  await app.listen(PORT, HOST);
+  console.log(`Career Assistant · http://${HOST}:${PORT}`);
+  for (const signal of ["SIGINT", "SIGTERM"] as const)
+    process.once(signal, shutdown);
+} catch (error) {
+  await shutdown();
+  if (!(
+    error instanceof Error &&
+    "code" in error &&
+    error.code === "EADDRINUSE"
+  ))
+    throw error;
+  console.error(`Port ${PORT} is already in use. Set PORT to a free port.`);
   process.exitCode = 1;
-});
-
-server.listen(config.port, HOST, () => {
-  console.log(`Career Assistant · http://${HOST}:${config.port}`);
-
-  if (config.withAI) {
-    startPython(config.aiPort, server);
-  } else {
-    process.once("SIGTERM", () => {
-      server.close(() => void pool.end());
-    });
-  }
-});
+}

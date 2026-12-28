@@ -7,15 +7,14 @@ services:
     depends_on:
       redis:
         condition: service_started
-      ai:
-        condition: service_healthy
       db:
         condition: service_healthy
     environment:
       CAREER_DB_HOST: db
       REDIS_URL: redis://redis:6379
       CAREER_DB_PASSWORD: ${CAREER_DB_PASSWORD:?Set CAREER_DB_PASSWORD in .env}
-      AI_HOST: ai
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      MODEL: ${MODEL:-gpt-6.1-terra}
     ports:
       - "127.0.0.1:${DOCKER_API_PORT:-3001}:3000"
     volumes:
@@ -27,23 +26,6 @@ services:
       retries: 3
       start_interval: 1s
       start_period: 5s
-
-  ai:
-    image: career-assistant-ai:local
-    build: ./services/ai
-    environment:
-      CAREER_API_HOST: api
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      MODEL: ${MODEL:-gpt-6.1-terra}
-    volumes:
-      - ./data/resume.md:/app/data/resume.md:ro
-    healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2)"]
-      interval: 10s
-      timeout: 4s
-      retries: 5
-      start_period: 10s
-      start_interval: 1s
 
   redis:
     image: redis:8-alpine

@@ -7,7 +7,15 @@
 !services/api/tsconfig*.json
 !services/api/src/
 !services/api/src/**/*.ts
+!services/api/prompts/
+!services/api/prompts/*.md
 !web/
+!web/package.json
 !web/index.html
 !web/style.css
-!web/app.js
+!web/tsconfig.json
+!web/vite.config.ts
+!web/src/
+!web/src/**/*.ts
+!web/src/**/*.tsx
+web/src/**/*.test.*

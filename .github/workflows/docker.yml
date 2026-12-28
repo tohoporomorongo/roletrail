@@ -15,22 +15,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  images:
+  app:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - service: api
-            context: .
-          - service: ai
-            context: services/ai
-    name: Build ${{ matrix.service }} image
+    name: Build NestJS and React image
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: >-
-          docker build -f services/${{ matrix.service }}/Dockerfile
-          -t career-assistant-${{ matrix.service }}:ci ${{ matrix.context }}
+      - run: docker build -f services/api/Dockerfile -t career-assistant-api:ci .

@@ -26,13 +26,14 @@ spec:
               memory: 256Mi
           ports:
             - containerPort: 3000
+          envFrom:
+            - secretRef:
+                name: openai
           env:
             - name: POD_NAME
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
-            - name: AI_HOST
-              value: ai
             - name: CAREER_DB_HOST
               value: host.docker.internal
             - name: REDIS_URL

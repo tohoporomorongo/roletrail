@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import { type Server } from "node:http";
 import test, { type TestContext } from "node:test";
 import { closeRedis } from "../src/redis.js";
 import { createApp } from "../src/server.js";
 import { toCard } from "../src/vacancies/catalog.js";
 import type { Vacancy, VacancyCard } from "../src/vacancies/types.js";
 
-async function listen(t: TestContext, server: Server): Promise<number> {
+async function listen(
+  t: TestContext,
+  app: Awaited<ReturnType<typeof createApp>>,
+): Promise<number> {
+  const server: Server = app.getHttpServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => {
@@ -52,7 +56,7 @@ test("cards contain only summary fields and formatted salaries", async () => {
 test("the local cluster identifies the pod serving each request", async (t) => {
   const previous = process.env.POD_NAME;
   process.env.POD_NAME = "api-test";
-  const server = createApp();
+  const server = await createApp();
   if (previous === undefined) delete process.env.POD_NAME;
   else process.env.POD_NAME = previous;
 
@@ -61,15 +65,15 @@ test("the local cluster identifies the pod serving each request", async (t) => {
   assert.equal(response.headers.get("X-API-Pod"), "api-test");
 });
 
-test("liveness works without PostgreSQL or FastAPI", async (t) => {
-  const port = await listen(t, createApp());
+test("liveness works without PostgreSQL or OpenAI", async (t) => {
+  const port = await listen(t, await createApp());
   const response = await fetch(`http://127.0.0.1:${port}/live`);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { status: "alive" });
 });
 
 test("resume comes from the local Markdown file", async (t) => {
-  const base = "http://127.0.0.1:" + (await listen(t, createApp()));
+  const base = "http://127.0.0.1:" + (await listen(t, await createApp()));
   const response = await fetch(base + "/api/resume");
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
@@ -81,50 +85,10 @@ test("resume comes from the local Markdown file", async (t) => {
 });
 
 test(
-  "proxy preserves validation errors and streams before completion",
-  { timeout: 5000 },
-  async (t) => {
-    let finish: (() => void) | undefined;
-    const aiPort = await listen(
-      t,
-      createServer(async (req, res) => {
-        let body = "";
-        for await (const chunk of req) body += chunk;
-        if (req.url === "/api/vacancies/analyze") {
-          res.writeHead(422, { "Content-Type": "application/json" });
-          return res.end(body);
-        }
-        res.writeHead(200, { "Content-Type": "text/event-stream" });
-        finish = () => res.end('data: {"type":"done"}\n\n');
-        res.write('data: {"type":"text","text":"Hello"}\n\n');
-      }),
-    );
-    const base = "http://127.0.0.1:" + (await listen(t, createApp({ aiPort })));
-    const post = (path: string) =>
-      fetch(base + path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: '{"text":""}',
-      });
-    const analysis = await post("/api/vacancies/analyze");
-    assert.equal(analysis.status, 422);
-    assert.deepEqual(await analysis.json(), { text: "" });
-    const chat = await post("/api/chat");
-    assert.match(chat.headers.get("content-type") ?? "", /text\/event-stream/);
-    assert(chat.body);
-    const reader = chat.body.pipeThrough(new TextDecoderStream()).getReader();
-    assert.match((await reader.read()).value ?? "", /Hello/);
-    assert(finish);
-    finish();
-    assert.match((await reader.read()).value ?? "", /done/);
-  },
-);
-
-test(
   "PostgreSQL vacancy CRUD",
   { skip: process.env.TEST_POSTGRES !== "1" },
   async (t) => {
-    const base = "http://127.0.0.1:" + (await listen(t, createApp()));
+    const base = "http://127.0.0.1:" + (await listen(t, await createApp()));
     t.after(closeRedis);
     const url = base + "/api/vacancies";
     const job = {
@@ -253,12 +217,15 @@ test(
   },
 );
 
-test("Express serves the UI and rejects invalid writes before querying PostgreSQL", async (t) => {
-  const base = "http://127.0.0.1:" + (await listen(t, createApp()));
+test("Nest serves the UI and rejects invalid writes before querying PostgreSQL", async (t) => {
+  const base = "http://127.0.0.1:" + (await listen(t, await createApp()));
   const page = await fetch(base);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /id="chat-form"/);
-  assert.equal((await fetch(base + "/app.js")).status, 200);
+  const html = await page.text();
+  assert.match(html, /id="root"/);
+  const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
+  assert.ok(asset);
+  assert.equal((await fetch(base + asset)).status, 200);
   assert.equal((await fetch(base + "/.env")).status, 404);
   const url = base + "/api/vacancies";
   assert.equal((await fetch(url + "/abc")).status, 404);
@@ -276,7 +243,9 @@ test("Express serves the UI and rejects invalid writes before querying PostgreSQ
 
 test("invalid search queries fail before querying PostgreSQL", async (t) => {
   const url =
-    "http://127.0.0.1:" + (await listen(t, createApp())) + "/api/vacancies?";
+    "http://127.0.0.1:" +
+    (await listen(t, await createApp())) +
+    "/api/vacancies?";
   for (const query of [
     "city=",
     "city=a&city=b",

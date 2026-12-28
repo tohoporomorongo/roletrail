@@ -1,51 +1,65 @@
-import { createServer } from "node:http";
-import express from "express";
-
-import { WEB_DIR, type ServerOptions } from "./config.js";
+import "reflect-metadata";
+import {
+  Controller,
+  Get,
+  Module,
+  ServiceUnavailableException,
+} from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { json, type ErrorRequestHandler, type RequestHandler } from "express";
+import { WEB_DIR } from "./config.js";
 import { pool } from "./database.js";
-import { forwardToAI } from "./http/ai-proxy.js";
-import { handleError, notFound } from "./http/errors.js";
-import { resumeRoutes } from "./resume/routes.js";
-import { listHandler, vacancyRoutes } from "./vacancies/routes.js";
+import { ApiErrors } from "./http/errors.js";
+import { VacanciesModule } from "./vacancies/vacancies.module.js";
+import { ResumeModule } from "./resume/resume.module.js";
+import { AiModule } from "./ai/ai.module.js";
 
-export function createApp({ aiPort = 8000 }: Partial<ServerOptions> = {}) {
-  const app = express();
-  app.disable("x-powered-by");
-
-  const podName = process.env.POD_NAME;
-  if (podName) {
-    app.use((_req, res, next) => {
-      res.setHeader("X-API-Pod", podName);
-      next();
-    });
+@Controller()
+class HealthController {
+  @Get("live")
+  live() {
+    return { status: "alive" };
   }
 
-  app.get("/live", (_req, res) => {
-    res.json({ status: "alive" });
-  });
-
-  app.get("/health", async (_req, res) => {
+  @Get("health")
+  async health() {
     try {
       await pool.query("SELECT version FROM vacancies LIMIT 1");
-      res.json({ status: "ok" });
+      return { status: "ok" };
     } catch {
-      res.status(503).json({ status: "database unavailable" });
+      throw new ServiceUnavailableException("database unavailable");
     }
+  }
+}
+
+@Module({
+  imports: [VacanciesModule, ResumeModule, AiModule],
+  controllers: [HealthController],
+})
+class AppModule {}
+
+export async function createApp() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: false,
+    bodyParser: false,
+    abortOnError: false,
   });
-
-  // Forward the original request stream before any JSON parsing.
-  app.post("/api/chat", forwardToAI("/api/chat", aiPort));
-  app.post(
-    "/api/vacancies/analyze",
-    forwardToAI("/api/vacancies/analyze", aiPort),
-  );
-  app.get("/internal/vacancies", listHandler("full"));
-
-  app.use("/api/vacancies", vacancyRoutes);
-  app.use("/api/resume", resumeRoutes);
-
-  app.use(express.static(WEB_DIR));
-  app.use(notFound);
-  app.use(handleError);
-  return createServer(app);
+  app.disable("x-powered-by");
+  const podName = process.env.POD_NAME;
+  if (podName)
+    app.use(((req, res, next) => {
+      res.setHeader("X-API-Pod", podName);
+      next();
+    }) satisfies RequestHandler);
+  app.use(json({ limit: "64kb" }));
+  app.use(((error, _req, res, next) => {
+    if (error.status === 400 || error.status === 413)
+      return res.status(400).json({ detail: "Invalid vacancy data" });
+    next(error);
+  }) satisfies ErrorRequestHandler);
+  app.useGlobalFilters(new ApiErrors());
+  app.useStaticAssets(WEB_DIR);
+  await app.init();
+  return app;
 }
