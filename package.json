@@ -3,18 +3,32 @@
   "private": true,
   "workspaces": [
     "services/api",
+    "services/ai",
     "web"
   ],
   "scripts": {
-    "dev": "npm run build -w web && npm run dev -w services/api",
+    "dev": "npm run build -w web && concurrently -k -n api,ai \"npm run dev -w services/api\" \"npm run dev -w services/ai\"",
     "dev:web": "npm run dev -w web",
     "api": "npm run api -w services/api",
-    "start": "npm run build && npm run start -w services/api",
+    "start": "npm run build && concurrently -k -n api,ai \"npm start -w services/api\" \"npm start -w services/ai\"",
     "build": "npm run build --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run build -w web && npm test --workspaces",
     "format": "npm run format --workspaces",
     "format:check": "npm run format:check --workspaces",
-    "db:seed": "npm run db:seed --workspace services/api"
+    "db:seed": "npm run db:seed --workspace services/api",
+    "ai": "npm run ai -w services/ai",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "npm run lint -- --fix && npm run format",
+    "dev:roletrail": "npm run dev:roletrail -w web",
+    "build:roletrail": "npm run build:roletrail -w web"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.1.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript-eslint": "^8.78.0"
   }
 }

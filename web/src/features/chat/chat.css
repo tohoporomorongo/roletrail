@@ -1,0 +1,295 @@
+.chat {
+  background:
+    radial-gradient(
+      ellipse 59% 52% at 50% 38%,
+      #f0eaff 0%,
+      #f9f8ff99 68%,
+      transparent 100%
+    ),
+    linear-gradient(165deg, #fff 10%, #fafaff 76%, #f5f4fe);
+  padding: 0 clamp(24px, 5vw, 100px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.messages,
+.compose {
+  width: 100%;
+  max-width: 790px;
+  margin: 0 auto;
+}
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+  padding: 24px 4px;
+}
+.intro {
+  text-align: center;
+  margin: auto 0;
+  padding-bottom: 16px;
+}
+.flight {
+  width: min(330px, 38vh, 60%);
+  display: block;
+  margin: 0 auto 17px;
+}
+.intro h2 {
+  font-size: clamp(29px, 3.15vw, 46px);
+  font-weight: 680;
+  letter-spacing: -0.055em;
+  line-height: 1.16;
+}
+.intro p {
+  font-size: clamp(14px, 1.2vw, 17px);
+  color: var(--muted);
+  margin-top: 13px;
+  line-height: 1.5;
+  letter-spacing: -0.2px;
+}
+.prompts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin: clamp(25px, 5vh, 52px) auto 0;
+  max-width: 735px;
+}
+.prompt {
+  position: relative;
+  align-items: flex-start;
+  text-align: left;
+  justify-content: flex-start;
+  flex-direction: column;
+  gap: 6px;
+  padding: clamp(14px, 1.55vw, 23px);
+  background: #ffffffde;
+  box-shadow: 0 3px 10px #22114b05;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+}
+.prompt:hover {
+  border-color: #b6a7ff;
+  box-shadow: 0 5px 16px #4d3ac50f;
+}
+.prompt span {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 9px;
+  border-radius: 12px;
+  background: #efeaff;
+  color: #754bed;
+}
+.prompt:nth-child(2) span {
+  background: #e2f6ef;
+  color: #078768;
+}
+.prompt:nth-child(3) span {
+  background: #ffede3;
+  color: #e36a2a;
+}
+.corner {
+  position: absolute;
+  right: 16px;
+  top: 18px;
+  color: #9193a7;
+}
+.prompt strong {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+}
+.prompt small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 430;
+}
+.compose {
+  padding: 8px 0 23px;
+}
+.compose form {
+  padding: 17px 17px 13px;
+  border: 1px solid #d6d3e9;
+  background: white;
+  border-radius: 21px;
+  box-shadow:
+    0 6px 20px #40308a0a,
+    0 1px 4px #41387208;
+}
+.compose form:focus-within {
+  border-color: #9b85f6;
+  box-shadow: 0 0 0 3px #ede8ff;
+}
+textarea {
+  padding: 2px 3px;
+  resize: none;
+  width: 100%;
+  min-height: 52px;
+  max-height: 20dvh;
+  field-sizing: content;
+  font-size: 15px;
+  outline: none;
+  line-height: 1.5;
+}
+textarea::placeholder {
+  color: #86899e;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tools button:first-child {
+  border: 1px solid var(--line);
+  font-size: 12px;
+  padding: 7px 10px;
+  color: #585a71;
+  border-radius: 9px;
+}
+.tools button:first-child[aria-pressed="true"] {
+  background: #ede9ff;
+  color: var(--accent);
+}
+.send {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+.send:disabled {
+  background: #9079ef;
+}
+.hint {
+  display: block;
+  text-align: center;
+  font-size: 12px;
+  margin-top: 14px;
+  color: #818396;
+}
+.hint span {
+  padding: 0 5px;
+}
+.msg {
+  display: flex;
+  gap: 12px;
+  line-height: 1.6;
+  font-size: 15px;
+  margin: 12px 0;
+  max-width: 95%;
+}
+.msg svg {
+  color: var(--accent);
+  margin-top: 3px;
+}
+.user {
+  align-self: flex-end;
+  background: #ece8ff;
+  padding: 12px 18px;
+  border-radius: 18px 18px 4px 18px;
+  max-width: 85%;
+  white-space: pre-wrap;
+  display: block;
+}
+[role="status"] {
+  color: var(--muted);
+  padding: 12px;
+}
+@media (max-width: 1000px) {
+  .chat {
+    padding: 0 20px;
+  }
+  .prompts {
+    gap: 8px;
+  }
+  .prompt small {
+    font-size: 12px;
+  }
+}
+@media (max-height: 735px) {
+  .flight {
+    width: 205px;
+    margin-bottom: 7px;
+  }
+  .prompts {
+    margin-top: 20px;
+  }
+  .intro {
+    padding: 0;
+  }
+  .compose {
+    padding-bottom: 12px;
+  }
+  .prompt {
+    padding: 14px;
+  }
+  .prompt span {
+    margin-bottom: 3px;
+  }
+  .messages {
+    padding: 14px 4px;
+  }
+}
+@media (max-width: 590px) {
+  .chat {
+    padding: 0 13px;
+  }
+  .intro h2 {
+    font-size: 27px;
+  }
+  .intro p {
+    font-size: 14px;
+    margin: 10px auto 0;
+    max-width: 310px;
+  }
+  .flight {
+    width: 200px;
+    margin-bottom: 10px;
+  }
+  .prompts {
+    grid-template-columns: 1fr;
+    margin-top: 22px;
+  }
+  .prompt {
+    flex-direction: row;
+    align-items: center;
+    padding: 10px;
+    gap: 12px;
+    border-radius: 13px;
+  }
+  .prompt small,
+  .hint {
+    display: none;
+  }
+  .prompt span {
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    border-radius: 9px;
+  }
+  .prompt strong {
+    font-size: 14px;
+  }
+  .compose {
+    padding-bottom: 14px;
+  }
+  .compose form {
+    padding: 10px 12px;
+  }
+  .compose textarea {
+    font-size: 16px;
+    min-height: 50px;
+  }
+}
+.attachment {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: #5840b5;
+  font-size: 12px;
+  font-weight: 550;
+  margin-top: 7px;
+}

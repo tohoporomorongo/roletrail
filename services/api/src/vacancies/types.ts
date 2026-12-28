@@ -21,6 +21,7 @@ export const vacancyInput = z
 export const vacancyUpdate = vacancyInput.safeExtend({
   version: z.int32().positive(),
 });
+
 export type VacancyUpdate = z.infer<typeof vacancyUpdate>;
 export type VacancyInput = z.infer<typeof vacancyInput>;
 export type Vacancy = VacancyUpdate & { id: number };

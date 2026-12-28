@@ -9,19 +9,24 @@ const client = createClient({
 
 let connecting: Promise<unknown> | undefined;
 let retryAfter = 0;
+
 function unavailable(error: unknown) {
   if (Date.now() >= retryAfter) {
     const reason = error instanceof Error ? error.name : "UnknownError";
+
     console.warn("Redis unavailable, using PostgreSQL", reason);
   }
+
   retryAfter = Date.now() + 5000;
 }
+
 client.on("error", unavailable);
 
 export async function withRedis<T>(
   operation: (redis: typeof client) => Promise<T>,
 ) {
   if (Date.now() < retryAfter) return;
+
   try {
     if (!client.isReady) {
       connecting ??= client.connect().finally(() => {
@@ -29,6 +34,7 @@ export async function withRedis<T>(
       });
       await connecting;
     }
+
     if (client.isReady) return await operation(client);
   } catch (error) {
     unavailable(error);

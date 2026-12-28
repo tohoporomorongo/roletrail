@@ -4,6 +4,7 @@ import { closeRedis } from "./redis.js";
 import { createApp } from "./server.js";
 
 const app = await createApp();
+
 async function shutdown() {
   await app.close();
   closeRedis();
@@ -13,16 +14,19 @@ async function shutdown() {
 try {
   await app.listen(PORT, HOST);
   console.log(`Career Assistant · http://${HOST}:${PORT}`);
+
   for (const signal of ["SIGINT", "SIGTERM"] as const)
     process.once(signal, shutdown);
 } catch (error) {
   await shutdown();
+
   if (!(
     error instanceof Error &&
     "code" in error &&
     error.code === "EADDRINUSE"
   ))
     throw error;
+
   console.error(`Port ${PORT} is already in use. Set PORT to a free port.`);
   process.exitCode = 1;
 }

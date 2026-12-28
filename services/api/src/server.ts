@@ -13,7 +13,7 @@ import { pool } from "./database.js";
 import { ApiErrors } from "./http/errors.js";
 import { VacanciesModule } from "./vacancies/vacancies.module.js";
 import { ResumeModule } from "./resume/resume.module.js";
-import { AiModule } from "./ai/ai.module.js";
+import { AssistantModule } from "./assistant/assistant.module.js";
 
 @Controller()
 class HealthController {
@@ -26,6 +26,7 @@ class HealthController {
   async health() {
     try {
       await pool.query("SELECT version FROM vacancies LIMIT 1");
+
       return { status: "ok" };
     } catch {
       throw new ServiceUnavailableException("database unavailable");
@@ -34,7 +35,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [VacanciesModule, ResumeModule, AiModule],
+  imports: [VacanciesModule, ResumeModule, AssistantModule],
   controllers: [HealthController],
 })
 class AppModule {}
@@ -45,21 +46,27 @@ export async function createApp() {
     bodyParser: false,
     abortOnError: false,
   });
+
   app.disable("x-powered-by");
+
   const podName = process.env.POD_NAME;
+
   if (podName)
-    app.use(((req, res, next) => {
+    app.use(((_req, res, next) => {
       res.setHeader("X-API-Pod", podName);
       next();
     }) satisfies RequestHandler);
+
   app.use(json({ limit: "64kb" }));
   app.use(((error, _req, res, next) => {
     if (error.status === 400 || error.status === 413)
       return res.status(400).json({ detail: "Invalid vacancy data" });
+
     next(error);
   }) satisfies ErrorRequestHandler);
   app.useGlobalFilters(new ApiErrors());
   app.useStaticAssets(WEB_DIR);
   await app.init();
+
   return app;
 }

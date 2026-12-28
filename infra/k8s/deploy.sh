@@ -8,7 +8,7 @@ kube() {
 }
 
 kube get nodes
-kind load docker-image career-assistant-api:local --name "$cluster"
+kind load docker-image career-assistant-api:local career-assistant-ai:local --name "$cluster"
 
 # Pass only the required settings through stdin, never through CLI arguments.
 node --env-file=.env --input-type=module <<'JS' | kube apply --server-side -f -
@@ -37,7 +37,7 @@ kube create configmap resume --from-file=data/resume.md --dry-run=client -o yaml
 kube create configmap nginx-config --from-file=default.conf=infra/k8s/nginx.conf --dry-run=client -o yaml |
   kube apply -f -
 
-for service in api nginx; do
+for service in api ai nginx; do
   result=$(kube apply -f "infra/k8s/$service.yaml")
   echo "$result"
   # Reload local images and secrets if the pod template stayed the same.
@@ -47,5 +47,6 @@ for service in api nginx; do
 done
 kube apply -f infra/k8s/hpa.yaml
 kube rollout status deployment/api --timeout=90s
+kube rollout status deployment/ai --timeout=90s
 kube rollout status deployment/nginx --timeout=90s
 kube apply -f infra/k8s/gateway.yaml

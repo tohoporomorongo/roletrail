@@ -1,6 +1,6 @@
 # Career Assistant
 
-Explore software jobs, compare your resume with a posting, and practice for interviews. A single NestJS application serves the React UI and the HTTP API.
+Explore software jobs, compare your resume with a posting, and practice for interviews. The React workspace talks to two NestJS services through one public API.
 
 ## Quick start
 
@@ -19,11 +19,14 @@ npm run db:seed
 npm run dev
 ```
 
-Open [Career Assistant](http://127.0.0.1:3000). The dev command builds React and watches the backend. For React hot reload run `npm run dev:web` in another terminal and use [Vite](http://127.0.0.1:5173). Its dev proxy sends API requests to port 3000.
+Open [Career Assistant](http://127.0.0.1:3000). The dev command builds React and watches both NestJS services. For React hot reload run `npm run dev:web` in another terminal and use [Vite](http://127.0.0.1:5173). Its dev proxy sends API requests to port 3000.
 
-- `npm start` builds both workspaces and starts the compiled NestJS server.
-- `npm run build` compiles the server into `services/api/dist` and bundles the UI in `web/dist`.
+- `npm start` builds all three workspaces and starts both compiled NestJS servers.
+- `npm run build` compiles the services into `services/api/dist` and `services/ai/dist` and bundles the UI in `web/dist`.
 - `npm run api` starts the API from TypeScript and serves the last UI build.
+- `npm run ai` starts the AI service on loopback port 8000. Run this alongside `npm run api` for chat and comparisons.
+
+For custom local ports, set `PORT` and `API_URL` together for the API, or `AI_PORT` and `AI_URL` together for AI. If you change the API port, update the [Vite proxy](web/vite.config.ts) as well.
 
 ## Docker Compose
 
@@ -35,46 +38,64 @@ docker compose ps
 curl http://127.0.0.1:3001/health
 ```
 
-Open [the containerized app](http://127.0.0.1:3001). The [Dockerfile](services/api/Dockerfile) builds both workspaces and packages the server, prompts and React assets into one image. The service runs as the node user. Compose mounts the resume read-only and supplies credentials at runtime. The local and containerized servers share PostgreSQL and Redis.
+Open [the containerized app](http://127.0.0.1:3001). The [API image](services/api/Dockerfile) serves the React build. The [AI image](services/ai/Dockerfile) contains the prompts and OpenAI SDK. Both run as the node user. Only the API publishes an application port. Compose mounts the resume read-only and supplies credentials at runtime. The local and containerized servers share PostgreSQL and Redis.
 
-Use `DOCKER_API_PORT` to change the published port. Run `docker compose logs -f api` for logs or `docker compose stop api` to stop the application while keeping PostgreSQL and Redis running.
+Use `DOCKER_API_PORT` to change the published port. Run `docker compose logs -f api ai` for logs or `docker compose stop api ai` to stop the application while keeping PostgreSQL and Redis running.
 
 ## Architecture
 
+```text
+Browser (React)  ->  API (NestJS)  ->  PostgreSQL, Redis, resume.md
+                         |
+                         +----->  AI (NestJS)  ->  OpenAI
+                         ^          |
+                         +----------+  read job cards or resume via HTTP
+```
+
+The API forwards only `POST /api/chat` and `POST /api/vacancies/analyze` to the internal AI service. Chat streams through the API without buffering. Stopping generation cancels the upstream request. AI reads filtered job cards through `GET /api/vacancies` and requests `GET /api/resume` for analysis. Only API receives database credentials in Compose and Kubernetes. Only AI receives the OpenAI key. An AI outage leaves job browsing and resume access available.
+
 | Path | Responsibility |
 | --- | --- |
-| [web/src](web/src) | React components, draft state, conversation history and the event stream reader |
+| [app](web/src/app) | Workspace layout and navigation |
+| [features](web/src/features) | Jobs, chat and resume components, styles and feature logic |
+| [shared](web/src/shared) | Browser HTTP client and resource loading hook |
 | [services/api/src/server.ts](services/api/src/server.ts) | NestJS modules, health checks, static assets and HTTP errors |
 | [vacancies](services/api/src/vacancies) | Controllers, PostgreSQL queries, optimistic locking, Redis and job cards |
 | [resume](services/api/src/resume) | Read the shared Markdown resume |
-| [ai](services/api/src/ai) | OpenAI Responses API, tool loop, Zod schemas and streamed replies |
+| [assistant](services/api/src/assistant) | HTTP client and streaming gateway to AI |
+| [chat](services/ai/src/chat) | Responses API, tool loop, vacancy search and SSE |
+| [analysis](services/ai/src/analysis) | Resume comparison and structured output |
+| [shared providers](services/ai/src/shared) | OpenAI client and catalog HTTP adapter |
 | [infra](infra) | Database schema and local Kubernetes manifests |
 
 ### Chat and resume analysis
 
-Select a job to reveal its actions. **Discuss in chat** prepares an editable draft. **Compare with resume** sends the posting and the saved resume to OpenAI for a structured assessment. The score, skills, strengths and gaps are displayed on the card.
+Filter jobs by text or work format. Saved job IDs stay in local storage on this browser. Select a job to reveal the description and actions. **Discuss in chat** prepares an editable draft. **Compare with resume** sends the posting and the saved resume to OpenAI for a structured assessment. The score, skills, strengths and gaps are displayed on the card.
 
-The browser sends the conversation history to `POST /api/chat` and reads server-sent events of type `text`, `error` and `done`. Reloading the page clears chat history. The search tool calls the same NestJS service as the vacancy list. It sends matching cards back to the model. It has no resume or notes tool.
+The browser sends the conversation history to `POST /api/chat` and reads server-sent events of type `text`, `error` and `done`. **Attach resume** includes the resume in the next message and subsequent conversation history sent to the model. **New chat** or a reload clears that history. Prompt cards prepare editable drafts. It sends matching cards back to the model. It has no resume or notes tool.
 
 Try “Find remote Node.js jobs starting at A$130,000 per year.” The agent has five steps with 1,024 output tokens each. The fifth step is reserved for the final answer. Two retries are shared across steps for transient failures opening the stream. The chat deadline is 30 seconds. A partial stream is never replayed.
 
-Edit [chat.md](services/api/prompts/chat.md) and [analysis.md](services/api/prompts/analysis.md) to change instructions. Restart the app or rebuild its image after editing prompts.
+Edit [chat.md](services/ai/prompts/chat.md) and [analysis.md](services/ai/prompts/analysis.md) to change instructions. Restart the AI service or rebuild its image after editing prompts.
 
 ## Development and CI
 
-Use `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build`. Run `TEST_POSTGRES=1 TEST_REDIS=1 npm test` with the local data services to include integration tests. Tests mock the model and require no OpenAI key.
+Use `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build`. Run `TEST_POSTGRES=1 TEST_REDIS=1 npm test` with the local data services to include integration tests. Tests mock the model and require no OpenAI key.
 
-GitHub Actions runs five workflows on pushes to `main`, `feature/**`, `fix/**` and `chore/**` and on pull requests targeting `main`.
+Run `npm run lint:fix` from the repository root to apply ESLint fixes and format the workspaces with Prettier. The [ESLint configuration](eslint.config.mjs) separates control flow, methods and declaration groups with blank lines. It also checks React Hooks and flags unused variables and explicit `any`.
 
-- [Formatting](.github/workflows/format.yml) checks both workspaces with Prettier.
+GitHub Actions runs six workflows on pushes to `main`, `feature/**`, `fix/**` and `chore/**` and on pull requests targeting `main`.
+
+- [Lint](.github/workflows/lint.yml) checks ESLint rules without modifying files.
+- [Formatting](.github/workflows/format.yml) checks all three workspaces with Prettier.
 - [Typecheck](.github/workflows/typecheck.yml) checks backend and frontend TypeScript.
 - [Tests](.github/workflows/tests.yml) runs NestJS tests with disposable PostgreSQL and Redis services and React tests with Vitest.
-- [Build](.github/workflows/build.yml) compiles both workspaces.
-- [Docker](.github/workflows/docker.yml) builds the application image without publishing it.
+- [Build](.github/workflows/build.yml) compiles all three workspaces.
+- [Docker](.github/workflows/docker.yml) builds each service image in its own job without publishing.
 
 ## Local Kubernetes with kind
 
-On macOS, use Docker Desktop, kind, kubectl and Node.js 22+. Keep the seeded Compose database running. Both APIs write to the same PostgreSQL instance via port 5432. From the repository root, create the cluster once:
+On macOS, use Docker Desktop, kind, kubectl and Node.js 22+. Keep the seeded Compose database running. The local and cluster API instances write to the same PostgreSQL instance via port 5432. From the repository root, create the cluster once:
 
 ```sh
 docker compose up -d --wait db redis
@@ -85,16 +106,16 @@ bash infra/k8s/metrics.sh
 Build and deploy after code changes:
 
 ```sh
-docker compose build api
+docker compose build api ai
 bash infra/k8s/deploy.sh
 kubectl --context kind-career-assistant get pods,services
 curl http://127.0.0.1:3002/health
 curl 'http://127.0.0.1:3002/api/vacancies?city=Sydney'
 ```
 
-The script loads the local app image into kind, copies the resume into a ConfigMap and creates separate database and OpenAI Secrets. Rerun it after changing the resume or credentials. The cluster retains these values until removed.
+The script loads both local images into kind, copies the resume into a ConfigMap and creates separate database and OpenAI Secrets. Rerun it after changing the resume or credentials. The cluster retains these values until removed.
 
-The API liveness probe calls `/live` to check the HTTP process. Readiness uses `/health` to verify PostgreSQL access before routing traffic. Rebuild the image before applying a manifest that introduces a new probe.
+The AI service uses a separate ClusterIP and one replica. Its health check verifies the process without calling OpenAI. The API liveness probe calls `/live` to check the HTTP process. Readiness uses `/health` to verify PostgreSQL access before routing traffic. Rebuild the image before applying a manifest that introduces a new probe.
 
 Watch an update with `kubectl --context kind-career-assistant get pods -l app=api -w`. Use distinct image tags for releases and keep both images in kind. A rollback restores the previous pod template, so reusing a tag can cause the same code to run again.
 

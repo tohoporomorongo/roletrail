@@ -5,6 +5,5 @@ import { VacanciesService } from "./vacancies.service.js";
 @Module({
   controllers: [VacanciesController],
   providers: [VacanciesService],
-  exports: [VacanciesService],
 })
 export class VacanciesModule {}

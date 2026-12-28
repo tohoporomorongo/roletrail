@@ -13,5 +13,6 @@ function formatSalary(job: Vacancy): string {
 
 export function toCard(job: Vacancy): VacancyCard {
   const { id, title, company, city, format } = job;
+
   return { id, title, company, city, format, salary: formatSalary(job) };
 }

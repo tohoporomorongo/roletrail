@@ -26,10 +26,9 @@ spec:
               memory: 256Mi
           ports:
             - containerPort: 3000
-          envFrom:
-            - secretRef:
-                name: openai
           env:
+            - name: AI_URL
+              value: http://ai:8000
             - name: POD_NAME
               valueFrom:
                 fieldRef:

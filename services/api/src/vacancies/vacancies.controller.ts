@@ -23,21 +23,27 @@ import { VacanciesService } from "./vacancies.service.js";
 function id(value: string) {
   if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 2147483647)
     throw new NotFoundException("Vacancy not found");
+
   return Number(value);
 }
 
 function input<T>(req: Request, schema: ZodType<T>) {
   if (!req.is("application/json"))
     throw new UnsupportedMediaTypeException("Expected application/json");
+
   const result = schema.safeParse(req.body);
+
   if (!result.success) throw new BadRequestException("Invalid vacancy data");
+
   return result.data;
 }
 
 function filters(query: unknown) {
   const result = searchFilters.safeParse(query);
+
   if (!result.success)
     throw new BadRequestException(result.error.issues[0]?.message);
+
   return result.data;
 }
 
@@ -46,11 +52,6 @@ export class VacanciesController {
   constructor(
     @Inject(VacanciesService) private readonly jobs: VacanciesService,
   ) {}
-
-  @Get("internal/vacancies")
-  list(@Query() query: unknown) {
-    return this.jobs.list(filters(query));
-  }
 
   @Get("api/vacancies")
   cards(@Query() query: unknown) {
@@ -63,8 +64,11 @@ export class VacanciesController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const { job, status } = await this.jobs.get(id(value));
+
     res.setHeader("X-Cache", status);
+
     if (!job) throw new NotFoundException("Vacancy not found");
+
     return job;
   }
 

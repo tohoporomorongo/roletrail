@@ -1,17 +1,5 @@
 import { z } from "zod";
-import { vacancyInput } from "../vacancies/types.js";
-
-export const chatRequest = z.object({
-  messages: z
-    .array(
-      z.object({
-        role: z.enum(["user", "assistant"]),
-        content: z.string().min(1),
-      }),
-    )
-    .min(1),
-});
-export type Messages = z.infer<typeof chatRequest>["messages"];
+import { workFormat } from "../shared/catalog.client.js";
 
 export const analysisRequest = z.object({ text: z.string().trim().min(1) });
 export const analysis = z.strictObject({
@@ -29,7 +17,7 @@ export const analysis = z.strictObject({
     .string()
     .nullable()
     .describe("ISO 4217 code, or null if missing or ambiguous."),
-  format: vacancyInput.shape.format
+  format: workFormat
     .nullable()
     .describe("Work arrangement in the posting, or null."),
   skills: z
@@ -54,33 +42,4 @@ export const analysis = z.strictObject({
         ),
     })
     .describe("Evidence-based comparison of this vacancy and resume."),
-});
-export const searchArgs = z.strictObject({
-  title: z
-    .string()
-    .nullable()
-    .describe("Literal job title fragment, e.g. Node.js."),
-  keyword: z
-    .string()
-    .nullable()
-    .describe("Search the job description or company name."),
-  city: z.string().nullable(),
-  format: vacancyInput.shape.format.nullable(),
-  currency: vacancyInput.shape.currency.nullable(),
-  period: vacancyInput.shape.salary_period.nullable(),
-  salary_min: z
-    .int()
-    .nonnegative()
-    .nullable()
-    .describe("Minimum pay in whole currency units."),
-  salary_max: z
-    .int()
-    .nonnegative()
-    .nullable()
-    .describe("Maximum pay in whole currency units."),
-  starting_salary: z
-    .boolean()
-    .describe(
-      "True to constrain starting pay, false to match overlapping ranges.",
-    ),
 });

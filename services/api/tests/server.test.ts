@@ -13,14 +13,18 @@ async function listen(
   app: Awaited<ReturnType<typeof createApp>>,
 ): Promise<number> {
   const server: Server = app.getHttpServer();
+
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => {
     server.close();
     server.closeAllConnections();
   });
+
   const address = server.address();
+
   assert(address && typeof address !== "string");
+
   return address.port;
 }
 
@@ -32,6 +36,7 @@ test("cards contain only summary fields and formatted salaries", async () => {
     ),
   );
   const cards = jobs.map(toCard);
+
   assert.ok(cards.length);
   assert.equal(
     cards.find((job) => job.id === 1)?.salary,
@@ -41,6 +46,7 @@ test("cards contain only summary fields and formatted salaries", async () => {
     cards.find((job) => job.id === 3)?.salary,
     "US$5,500–8,000/month",
   );
+
   for (const card of cards) {
     assert.deepEqual(Object.keys(card).sort(), [
       "city",
@@ -55,19 +61,24 @@ test("cards contain only summary fields and formatted salaries", async () => {
 
 test("the local cluster identifies the pod serving each request", async (t) => {
   const previous = process.env.POD_NAME;
+
   process.env.POD_NAME = "api-test";
+
   const server = await createApp();
+
   if (previous === undefined) delete process.env.POD_NAME;
   else process.env.POD_NAME = previous;
 
   const port = await listen(t, server);
   const response = await fetch(`http://127.0.0.1:${port}/live`);
+
   assert.equal(response.headers.get("X-API-Pod"), "api-test");
 });
 
 test("liveness works without PostgreSQL or OpenAI", async (t) => {
   const port = await listen(t, await createApp());
   const response = await fetch(`http://127.0.0.1:${port}/live`);
+
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { status: "alive" });
 });
@@ -75,6 +86,7 @@ test("liveness works without PostgreSQL or OpenAI", async (t) => {
 test("resume comes from the local Markdown file", async (t) => {
   const base = "http://127.0.0.1:" + (await listen(t, await createApp()));
   const response = await fetch(base + "/api/resume");
+
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     text: await readFile(
@@ -89,7 +101,9 @@ test(
   { skip: process.env.TEST_POSTGRES !== "1" },
   async (t) => {
     const base = "http://127.0.0.1:" + (await listen(t, await createApp()));
+
     t.after(closeRedis);
+
     const url = base + "/api/vacancies";
     const job = {
       title: "Temporary API test",
@@ -108,32 +122,45 @@ test(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
+
     assert.equal(
       (await fetch(url, request("POST", { ...job, salary_to: 1 }))).status,
       400,
     );
+
     const created = await fetch(url, request("POST", job));
+
     assert.equal(created.status, 201);
+
     const { id, version } = (await created.json()) as Vacancy;
+
     assert.ok(Number.isInteger(id));
+
     const item = url + "/" + id;
+
     try {
       assert.equal(version, 1);
+
       const checkCache = process.env.TEST_REDIS === "1";
       const [first, ...others] = await Promise.all(
         Array.from({ length: checkCache ? 20 : 1 }, () => fetch(item)),
       );
+
       assert.ok(first);
+
       if (checkCache) {
         const statuses = [first, ...others].map((r) =>
           r.headers.get("x-cache"),
         );
+
         assert.equal(statuses.filter((s) => s === "MISS").length, 1);
         assert.equal(statuses.filter((s) => s === "HIT").length, 19);
+
         for (const response of others) {
           assert.deepEqual(await response.json(), { ...job, id, version });
         }
       }
+
       assert.deepEqual(await first.json(), {
         ...job,
         id,
@@ -143,11 +170,16 @@ test(
 
       async function matches(query: string) {
         const response = await fetch(url + "?" + query);
+
         assert.equal(response.status, 200);
+
         const cards = (await response.json()) as VacancyCard[];
+
         return cards.some((card) => card.id === id);
       }
+
       const pay = "currency=AUD&period=month";
+
       assert.ok(
         await matches("city=sydney&title=API&keyword=EXAMPLE&format=remote"),
       );
@@ -161,6 +193,7 @@ test(
           "currency=AUD&period=year&salary_min=100000&starting_salary=true",
         ),
       );
+
       for (const query of [
         "format=hybrid",
         "title=%25",
@@ -177,38 +210,41 @@ test(
         fetch(item, request("PUT", { ...job, title, version })),
       );
       const responses = await Promise.all(attempts);
+
       assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
+
       const saved = responses.find((r) => r.ok);
+
       assert.ok(saved);
+
       const updated = (await saved.json()) as Vacancy;
+
       assert.equal(updated.version, 2);
+
       const refreshed = await fetch(item);
+
       if (checkCache) {
         assert.equal(refreshed.headers.get("x-cache"), "MISS");
       }
+
       assert.deepEqual(await refreshed.json(), updated);
 
       const list = (await (
         await fetch(url + "?city=sYdNeY")
       ).json()) as VacancyCard[];
+
       assert.ok(list.every((row) => row.city.toLowerCase() === "sydney"));
+
       const card = list.find((row) => row.id === id);
+
       assert.equal(card?.title, updated.title);
       assert.equal(card?.salary, "A$100,000–120,000/year");
-      const catalog = (await (
-        await fetch(base + "/internal/vacancies?city=sydney")
-      ).json()) as Vacancy[];
-      assert.deepEqual(
-        catalog.find((row) => row.id === id),
-        updated,
-      );
-      assert.deepEqual(
-        catalog.map((row) => row.id),
-        list.map((row) => row.id),
-      );
+
+      assert.ok(list.every((row) => !("text" in row)));
     } finally {
       assert.equal((await fetch(item, { method: "DELETE" })).status, 204);
     }
+
     assert.equal((await fetch(item)).status, 404);
     assert.equal(
       (await fetch(item, request("PUT", { ...job, version }))).status,
@@ -220,22 +256,31 @@ test(
 test("Nest serves the UI and rejects invalid writes before querying PostgreSQL", async (t) => {
   const base = "http://127.0.0.1:" + (await listen(t, await createApp()));
   const page = await fetch(base);
+
   assert.equal(page.status, 200);
+
   const html = await page.text();
+
   assert.match(html, /id="root"/);
+
   const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
+
   assert.ok(asset);
   assert.equal((await fetch(base + asset)).status, 200);
   assert.equal((await fetch(base + "/.env")).status, 404);
+
   const url = base + "/api/vacancies";
+
   assert.equal((await fetch(url + "/abc")).status, 404);
   assert.equal((await fetch(url, { method: "POST", body: "{}" })).status, 415);
+
   for (const body of ["{", "{}", JSON.stringify("x".repeat(65536))]) {
     const response = await fetch(url + "/1", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body,
     });
+
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { detail: "Invalid vacancy data" });
   }
@@ -246,6 +291,7 @@ test("invalid search queries fail before querying PostgreSQL", async (t) => {
     "http://127.0.0.1:" +
     (await listen(t, await createApp())) +
     "/api/vacancies?";
+
   for (const query of [
     "city=",
     "city=a&city=b",
@@ -261,4 +307,27 @@ test("invalid search queries fail before querying PostgreSQL", async (t) => {
   ]) {
     assert.equal((await fetch(url + query)).status, 400, query);
   }
+});
+
+test("API stays live if the AI service is offline", async (t) => {
+  const previous = process.env.AI_URL;
+
+  process.env.AI_URL = "http://127.0.0.1:1";
+
+  const app = await createApp();
+
+  if (previous === undefined) delete process.env.AI_URL;
+  else process.env.AI_URL = previous;
+
+  const port = await listen(t, app);
+  const url = "http://127.0.0.1:" + port;
+  const result = await fetch(url + "/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages: [{ role: "user", content: "Hi" }] }),
+  });
+
+  assert.equal(result.status, 503);
+  assert.match((await result.json()).detail, /unavailable/);
+  assert.equal((await fetch(url + "/api/resume")).status, 200);
 });

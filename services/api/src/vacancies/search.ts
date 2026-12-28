@@ -44,19 +44,26 @@ export type SearchFilters = z.infer<typeof searchFilters>;
 export function vacancyQuery(filters: SearchFilters) {
   const values: (string | number)[] = [];
   const conditions: string[] = [];
+
   function bind(value: string | number) {
     values.push(value);
+
     return "$" + values.length;
   }
 
   if (filters.city)
     conditions.push(`lower(city) = lower(${bind(filters.city)})`);
+
   if (filters.format) conditions.push(`format = ${bind(filters.format)}`);
+
   if (filters.currency) conditions.push(`currency = ${bind(filters.currency)}`);
+
   if (filters.title)
     conditions.push(`strpos(lower(title), lower(${bind(filters.title)})) > 0`);
+
   if (filters.keyword) {
     const term = bind(filters.keyword);
+
     conditions.push(
       `(strpos(lower(text), lower(${term})) > 0 OR strpos(lower(company), lower(${term})) > 0)`,
     );
@@ -66,12 +73,15 @@ export function vacancyQuery(filters: SearchFilters) {
   const factor = filters.period === "month" ? 12 : 1;
   const annual = (column: "salary_from" | "salary_to") =>
     `${column}::bigint * CASE WHEN salary_period = 'month' THEN 12 ELSE 1 END`;
+
   if (filters.salary_min !== undefined) {
     const column = filters.starting_salary ? "salary_from" : "salary_to";
+
     conditions.push(
       `${annual(column)} >= ${bind(filters.salary_min * factor)}`,
     );
   }
+
   if (filters.salary_max !== undefined) {
     conditions.push(
       `${annual("salary_from")} <= ${bind(filters.salary_max * factor)}`,
@@ -79,5 +89,6 @@ export function vacancyQuery(filters: SearchFilters) {
   }
 
   const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
+
   return { text: `SELECT * FROM vacancies ${where} ORDER BY id`, values };
 }

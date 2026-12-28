@@ -14,17 +14,21 @@ async function worker() {
         redirect: "error",
         signal: AbortSignal.timeout(2000),
       });
+
       if (!response.ok || !Array.isArray(await response.json())) {
         throw new Error("Unexpected response");
       }
+
       ok++;
     } catch {
       failed++;
     }
+
     await sleep(100);
   }
 }
 
 await Promise.all(Array.from({ length: 12 }, worker));
 console.log({ ok, failed });
+
 if (failed) process.exitCode = 1;

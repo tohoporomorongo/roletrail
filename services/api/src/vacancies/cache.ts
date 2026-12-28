@@ -18,6 +18,7 @@ async function claim(id: number) {
       expiration: { type: "EX", value: 5 },
     }),
   );
+
   return claimed === undefined ? undefined : claimed ? token : null;
 }
 
@@ -30,6 +31,7 @@ async function release(id: number, token: string) {
 async function fill(id: number, token: string) {
   try {
     const job = await findVacancy(id);
+
     if (job) {
       // A PUT or DELETE can revoke our token while PostgreSQL is reading.
       await withRedis((redis) =>
@@ -42,6 +44,7 @@ async function fill(id: number, token: string) {
     } else {
       await release(id, token);
     }
+
     return { job, status: "MISS" };
   } catch (error) {
     await release(id, token);
@@ -55,26 +58,33 @@ export async function getVacancy(id: number) {
 
   while (performance.now() < deadline) {
     const cached = await withRedis((redis) => redis.get(key(id)));
+
     if (cached === undefined) break;
 
     if (cached === null) {
       const token = await claim(id);
+
       if (token === undefined) break;
+
       if (token) return fill(id, token);
     } else if (!cached.startsWith("loading:")) {
       try {
         const job = cachedVacancy.parse(JSON.parse(cached));
+
         if (job.id === id) return { job, status: "HIT" };
       } catch {
         // Replace malformed or outdated cache entries.
       }
+
       await release(id, cached);
       continue;
     }
 
     // Spread retries across pods while the owner loads the vacancy.
     const remaining = deadline - performance.now();
+
     if (remaining <= 0) break;
+
     await delay(Math.min(remaining, pause + Math.random() * 10));
     pause = Math.min(pause * 2, 80);
   }

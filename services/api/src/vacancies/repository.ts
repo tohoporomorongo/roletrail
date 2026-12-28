@@ -5,6 +5,7 @@ import { vacancyQuery, type SearchFilters } from "./search.js";
 
 export async function listVacancies(filters: SearchFilters) {
   const { rows } = await pool.query<Vacancy>(vacancyQuery(filters));
+
   return rows;
 }
 
@@ -13,6 +14,7 @@ export async function findVacancy(id: number) {
     "SELECT * FROM vacancies WHERE id = $1",
     [id],
   );
+
   return rows[0];
 }
 
@@ -40,6 +42,7 @@ export async function createVacancy(job: VacancyInput) {
     RETURNING *`,
     values(job),
   );
+
   return rows[0];
 }
 
@@ -55,10 +58,12 @@ export async function replaceVacancy(id: number, job: VacancyUpdate) {
     RETURNING *`,
     [...values(job), id, job.version],
   );
+
   return rows[0];
 }
 
 export async function deleteVacancy(id: number) {
   const result = await pool.query("DELETE FROM vacancies WHERE id = $1", [id]);
+
   return result.rowCount === 1;
 }

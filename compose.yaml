@@ -13,14 +13,30 @@ services:
       CAREER_DB_HOST: db
       REDIS_URL: redis://redis:6379
       CAREER_DB_PASSWORD: ${CAREER_DB_PASSWORD:?Set CAREER_DB_PASSWORD in .env}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      MODEL: ${MODEL:-gpt-6.1-terra}
+      AI_URL: http://ai:8000
     ports:
       - "127.0.0.1:${DOCKER_API_PORT:-3001}:3000"
     volumes:
       - ./data/resume.md:/app/data/resume.md:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+      start_interval: 1s
+      start_period: 5s
+
+  ai:
+    image: career-assistant-ai:local
+    build:
+      context: .
+      dockerfile: services/ai/Dockerfile
+    environment:
+      API_URL: http://api:3000
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      MODEL: ${MODEL:-gpt-6.1-terra}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health"]
       interval: 10s
       timeout: 4s
       retries: 3

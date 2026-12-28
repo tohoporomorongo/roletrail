@@ -17,10 +17,6 @@ export class VacanciesService {
     return (await jobs.listVacancies(filters)).map(toCard);
   }
 
-  list(filters: SearchFilters) {
-    return jobs.listVacancies(filters);
-  }
-
   get(id: number) {
     return getVacancy(id);
   }
@@ -31,16 +27,21 @@ export class VacanciesService {
 
   async update(id: number, input: VacancyUpdate) {
     const updated = await jobs.replaceVacancy(id, input);
+
     if (!updated) {
       if (!(await jobs.findVacancy(id))) throw missing();
+
       throw new ConflictException("Vacancy changed. Reload it before saving.");
     }
+
     await invalidateVacancy(id);
+
     return updated;
   }
 
   async remove(id: number) {
     if (!(await jobs.deleteVacancy(id))) throw missing();
+
     await invalidateVacancy(id);
   }
 }

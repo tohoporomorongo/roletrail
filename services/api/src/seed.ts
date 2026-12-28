@@ -8,9 +8,11 @@ const schema = await readFile(join(ROOT, "infra/schema.sql"), "utf8");
 const jobs = await readFile(join(DATA_DIR, "vacancies.json"), "utf8");
 
 const client = await pool.connect();
+
 try {
   await client.query("BEGIN");
   await client.query(schema);
+
   const result = await client.query(
     `
     INSERT INTO vacancies (id, title, company, city, format, salary_from, salary_to,
@@ -23,15 +25,18 @@ try {
   `,
     [jobs],
   );
+
   if (result.rowCount) {
     await client.query(`
       SELECT setval(pg_get_serial_sequence('vacancies', 'id'), max(id))
       FROM vacancies
     `);
   }
+
   const { rows } = await client.query(
     "SELECT count(*) AS total FROM vacancies",
   );
+
   await client.query("COMMIT");
   console.log(
     `Inserted ${result.rowCount} vacancies. Total: ${rows[0].total}.`,
