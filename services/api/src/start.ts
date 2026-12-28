@@ -1,10 +1,13 @@
 import { HOST, readConfig } from "./config.js";
 import { pool } from "./database.js";
 import { startPython } from "./python.js";
+import { closeRedis } from "./redis.js";
 import { createApp } from "./server.js";
 
 const config = readConfig();
 const server = createApp(config);
+
+server.on("close", closeRedis);
 
 server.on("error", (error: NodeJS.ErrnoException) => {
   if (error.code !== "EADDRINUSE") throw error;

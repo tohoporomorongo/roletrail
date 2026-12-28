@@ -22,7 +22,7 @@ cp -n .env.example .env
 Start Docker Desktop. Set a local `CAREER_DB_PASSWORD` and `OPENAI_API_KEY` in your local `.env`. To change models, set `MODEL` to a model that supports streaming through the OpenAI Responses API.
 
 ```sh
-docker compose up -d --wait db
+docker compose up -d --wait db redis
 npm run db:seed
 npm run dev
 ```
@@ -48,14 +48,14 @@ The [Dockerfile](services/api/Dockerfile) compiles TypeScript in a separate buil
 
 The [FastAPI image](services/ai/Dockerfile) installs dependencies from `uv.lock`. Node.js forwards chat and analysis to `ai:8000`. The agent calls `api:3000` to search vacancies. Both names resolve inside the Compose network. FastAPI needs no published port or local Python process. Only the AI container receives `OPENAI_API_KEY` at runtime. Its health check tests HTTP readiness without calling OpenAI.
 
-Use `docker compose logs -f api ai` for logs and `docker compose stop api ai` to leave only PostgreSQL running. Rebuild after editing Python code or prompts.
+Use `docker compose logs -f api ai` for logs and `docker compose stop api ai` to leave PostgreSQL and Redis running. Rebuild after editing Python code or prompts.
 
 ## Local Kubernetes with kind
 
 On macOS, use Docker Desktop, kind, kubectl and Node.js 22+. Keep the seeded Compose database running. Both APIs write to the same PostgreSQL instance via port 5432. From the repository root, create the cluster once:
 
 ```sh
-docker compose up -d --wait db
+docker compose up -d --wait db redis
 kind create cluster --name career-assistant --config infra/k8s/kind.yaml --wait 120s
 bash infra/k8s/metrics.sh
 ```
@@ -144,7 +144,7 @@ Five independent GitHub Actions workflows run on pushes to `main`, `feature/**`,
 
 - [Formatting](.github/workflows/format.yml) checks TypeScript formatting with Prettier.
 - [Typecheck](.github/workflows/typecheck.yml) checks TypeScript types in the API and tests.
-- [Tests](.github/workflows/tests.yml) runs API tests with a disposable PostgreSQL 16 database and Python tests with mocked OpenAI responses.
+- [Tests](.github/workflows/tests.yml) runs API tests with disposable PostgreSQL 16 and Redis 8 services and Python tests with mocked OpenAI responses.
 - [Build](.github/workflows/build.yml) compiles the TypeScript API.
 - [Docker](.github/workflows/docker.yml) builds the API and FastAPI images in parallel without publishing them.
 
@@ -171,6 +171,22 @@ The seed command creates the table and imports data/vacancies.json only if the t
 In DBeaver use PostgreSQL at 127.0.0.1 on port 5432, database career_assistant, user career and the password from CAREER_DB_PASSWORD. The image initializes credentials on first startup. Changing .env alone will not change an existing database password.
 
 Run `docker compose stop db` to stop PostgreSQL and keep the data in the named volume.
+
+## Redis vacancy cache
+
+Start the project cache with `docker compose up -d --wait redis`. Local Node.js uses `redis://127.0.0.1:6380` by default. Compose and kind set `REDIS_URL` to reach the same instance. Redis is limited to 64 MB of cache data and runs without persistence. Use Redis 8.4 or newer for conditional writes.
+
+Only `GET /api/vacancies/:id` uses cache-aside. An uncached row comes from PostgreSQL (`X-Cache: MISS`). Further reads can reuse it for 60 seconds (`HIT`). Successful API updates and deletes invalidate the key. On simultaneous misses, one reader claims a five-second token with `SET NX`. Other readers retry Redis with increasing delays and jitter for roughly 350 ms. The owner fills the cache only if the token still matches. This prevents a slow read from overwriting an invalidation. The owner releases its token on a missing row or query error. If Redis is unavailable or the wait budget expires, readers fall back to PostgreSQL (`BYPASS`). Direct SQL edits or failed invalidation can leave stale data until expiry.
+
+With Compose and kind running, compare these responses and inspect the remaining TTL:
+
+```sh
+curl -sS -D - -o /dev/null http://127.0.0.1:3002/api/vacancies/1
+curl -sS -D - -o /dev/null http://127.0.0.1:3001/api/vacancies/1
+docker compose exec redis redis-cli TTL career:vacancy:1
+```
+
+Use `TEST_POSTGRES=1 TEST_REDIS=1 npm test` to check cache hits and invalidation during CRUD.
 
 ## Vacancy search
 

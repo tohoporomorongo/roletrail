@@ -1,6 +1,7 @@
 import { json, Router, type Request, type Response } from "express";
 import type { ZodType } from "zod";
 
+import { getVacancy, invalidateVacancy } from "./cache.js";
 import { toCard } from "./catalog.js";
 import * as jobs from "./repository.js";
 import { searchFilters } from "./search.js";
@@ -52,7 +53,8 @@ vacancyRoutes.get("/", listHandler("cards"));
 
 vacancyRoutes.get("/:id", async (req, res) => {
   const id = Number(req.params.id);
-  const job = await jobs.findVacancy(id);
+  const { job, status } = await getVacancy(id);
+  res.setHeader("X-Cache", status);
   if (!job) return missing(res);
   res.json(job);
 });
@@ -77,10 +79,13 @@ vacancyRoutes.put("/:id", parseJson, async (req, res) => {
       .json({ detail: "Vacancy changed. Reload it before saving." });
     return;
   }
+  await invalidateVacancy(id);
   res.json(updated);
 });
 
 vacancyRoutes.delete("/:id", async (req, res) => {
-  if (!(await jobs.deleteVacancy(Number(req.params.id)))) return missing(res);
+  const id = Number(req.params.id);
+  if (!(await jobs.deleteVacancy(id))) return missing(res);
+  await invalidateVacancy(id);
   res.status(204).end();
 });

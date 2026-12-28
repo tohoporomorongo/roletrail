@@ -19,6 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 10
       postgres:
         image: postgres:16-alpine
         env:
@@ -41,6 +48,7 @@ jobs:
       - run: npm test
         env:
           TEST_POSTGRES: '1'
+          TEST_REDIS: '1'
 
   ai:
     runs-on: ubuntu-latest

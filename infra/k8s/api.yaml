@@ -35,6 +35,8 @@ spec:
               value: ai
             - name: CAREER_DB_HOST
               value: host.docker.internal
+            - name: REDIS_URL
+              value: redis://host.docker.internal:6380
             - name: CAREER_DB_PASSWORD
               valueFrom:
                 secretKeyRef:

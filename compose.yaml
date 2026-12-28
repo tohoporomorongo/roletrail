@@ -5,12 +5,15 @@ services:
       context: .
       dockerfile: services/api/Dockerfile
     depends_on:
+      redis:
+        condition: service_started
       ai:
         condition: service_healthy
       db:
         condition: service_healthy
     environment:
       CAREER_DB_HOST: db
+      REDIS_URL: redis://redis:6379
       CAREER_DB_PASSWORD: ${CAREER_DB_PASSWORD:?Set CAREER_DB_PASSWORD in .env}
       AI_HOST: ai
     ports:
@@ -41,6 +44,17 @@ services:
       retries: 5
       start_period: 10s
       start_interval: 1s
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 5
 
   db:
     image: postgres:16-alpine

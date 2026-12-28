@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import test, { type TestContext } from "node:test";
+import { closeRedis } from "../src/redis.js";
 import { createApp } from "../src/server.js";
 import { toCard } from "../src/vacancies/catalog.js";
 import type { Vacancy, VacancyCard } from "../src/vacancies/types.js";
@@ -124,6 +125,7 @@ test(
   { skip: process.env.TEST_POSTGRES !== "1" },
   async (t) => {
     const base = "http://127.0.0.1:" + (await listen(t, createApp()));
+    t.after(closeRedis);
     const url = base + "/api/vacancies";
     const job = {
       title: "Temporary API test",
@@ -153,7 +155,22 @@ test(
     const item = url + "/" + id;
     try {
       assert.equal(version, 1);
-      assert.deepEqual(await (await fetch(item)).json(), {
+      const checkCache = process.env.TEST_REDIS === "1";
+      const [first, ...others] = await Promise.all(
+        Array.from({ length: checkCache ? 20 : 1 }, () => fetch(item)),
+      );
+      assert.ok(first);
+      if (checkCache) {
+        const statuses = [first, ...others].map((r) =>
+          r.headers.get("x-cache"),
+        );
+        assert.equal(statuses.filter((s) => s === "MISS").length, 1);
+        assert.equal(statuses.filter((s) => s === "HIT").length, 19);
+        for (const response of others) {
+          assert.deepEqual(await response.json(), { ...job, id, version });
+        }
+      }
+      assert.deepEqual(await first.json(), {
         ...job,
         id,
         version,
@@ -201,7 +218,11 @@ test(
       assert.ok(saved);
       const updated = (await saved.json()) as Vacancy;
       assert.equal(updated.version, 2);
-      assert.deepEqual(await (await fetch(item)).json(), updated);
+      const refreshed = await fetch(item);
+      if (checkCache) {
+        assert.equal(refreshed.headers.get("x-cache"), "MISS");
+      }
+      assert.deepEqual(await refreshed.json(), updated);
 
       const list = (await (
         await fetch(url + "?city=sYdNeY")
