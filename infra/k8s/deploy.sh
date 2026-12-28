@@ -34,7 +34,10 @@ JS
 
 kube create configmap resume --from-file=data/resume.md --dry-run=client -o yaml |
   kube apply -f -
-for service in api ai; do
+kube create configmap nginx-config --from-file=default.conf=infra/k8s/nginx.conf --dry-run=client -o yaml |
+  kube apply -f -
+
+for service in api ai nginx; do
   result=$(kube apply -f "infra/k8s/$service.yaml")
   echo "$result"
   # Reload local images and secrets if the pod template stayed the same.
@@ -45,3 +48,5 @@ done
 kube apply -f infra/k8s/hpa.yaml
 kube rollout status deployment/api --timeout=90s
 kube rollout status deployment/ai --timeout=90s
+kube rollout status deployment/nginx --timeout=90s
+kube apply -f infra/k8s/gateway.yaml

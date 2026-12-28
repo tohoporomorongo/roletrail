@@ -48,6 +48,18 @@ test("cards contain only summary fields and formatted salaries", async () => {
   }
 });
 
+test("the local cluster identifies the pod serving each request", async (t) => {
+  const previous = process.env.POD_NAME;
+  process.env.POD_NAME = "api-test";
+  const server = createApp();
+  if (previous === undefined) delete process.env.POD_NAME;
+  else process.env.POD_NAME = previous;
+
+  const port = await listen(t, server);
+  const response = await fetch(`http://127.0.0.1:${port}/live`);
+  assert.equal(response.headers.get("X-API-Pod"), "api-test");
+});
+
 test("liveness works without PostgreSQL or FastAPI", async (t) => {
   const port = await listen(t, createApp());
   const response = await fetch(`http://127.0.0.1:${port}/live`);

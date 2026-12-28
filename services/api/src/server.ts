@@ -12,6 +12,14 @@ export function createApp({ aiPort = 8000 }: Partial<ServerOptions> = {}) {
   const app = express();
   app.disable("x-powered-by");
 
+  const podName = process.env.POD_NAME;
+  if (podName) {
+    app.use((_req, res, next) => {
+      res.setHeader("X-API-Pod", podName);
+      next();
+    });
+  }
+
   app.get("/live", (_req, res) => {
     res.json({ status: "alive" });
   });

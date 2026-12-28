@@ -27,6 +27,10 @@ spec:
           ports:
             - containerPort: 3000
           env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
             - name: AI_HOST
               value: ai
             - name: CAREER_DB_HOST
@@ -60,11 +64,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: api
+  name: api-headless
 spec:
-  type: NodePort
+  clusterIP: None
   selector:
     app: api
   ports:
     - port: 3000
-      nodePort: 30002

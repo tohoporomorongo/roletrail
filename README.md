@@ -70,11 +70,25 @@ curl http://127.0.0.1:3002/health
 curl 'http://127.0.0.1:3002/api/vacancies?city=Sydney'
 ```
 
-The script loads local images into kind, copies the resume into a ConfigMap and creates separate database and OpenAI Secrets. Rerun it after changing the resume or credentials. The cluster retains these values until removed. The API listens through NodePort 30002 mapped to [localhost:3002](http://127.0.0.1:3002). FastAPI is internal. Both deployments use service DNS with service environment injection disabled to avoid a conflict with the numeric `AI_PORT` setting.
+The script loads local images into kind, copies the resume into a ConfigMap and creates separate database and OpenAI Secrets. Rerun it after changing the resume or credentials. The cluster retains these values until removed. FastAPI stays internal. The application deployments use service DNS with service environment injection disabled to avoid a conflict with the numeric `AI_PORT` setting.
 
 The API liveness probe calls `/live` to check the HTTP process. Readiness uses `/health` to verify PostgreSQL access before routing traffic. Rebuild the image before applying a manifest that introduces a new probe.
 
 Watch an update with `kubectl --context kind-career-assistant get pods -l app=api -w`. Use distinct image tags for releases and keep both images in kind. A rollback restores the previous pod template, so reusing a tag can cause the same code to run again.
+
+### Local Nginx gateway
+
+[localhost:3002](http://127.0.0.1:3002) maps to NodePort 30002 on the `api` Service. Both browser traffic and FastAPI catalog lookups through `api:3000` reach Nginx on port 8080. The [Nginx configuration](infra/k8s/nginx.conf) discovers ready Node.js pods through the headless `api-headless` Service and uses round robin. DNS updates take a few seconds. Response buffering is off for streaming chat.
+
+The local Kubernetes deployment sets `POD_NAME` from pod metadata. Inspect the `X-API-Pod` response header in Postman or run the following while multiple replicas are ready:
+
+```sh
+for i in {1..12}; do
+  curl -fsS -D - -o /dev/null 'http://127.0.0.1:3002/api/vacancies?city=Sydney' | grep -i '^x-api-pod:'
+done
+```
+
+At idle, one replica is expected. Run the load test below in a second terminal to see more pods. After changing the Nginx configuration, rerun the deploy script to refresh the ConfigMap and reload the proxy.
 
 ### CPU autoscaling
 
