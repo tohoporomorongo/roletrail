@@ -1,0 +1,1389 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Roletrail · Dashboard concept</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #f2f4fa;
+      background: #101316;
+      font:
+        14px/1.48 Inter,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+      --muted: #9ba3af;
+      --mint: #66e4bb;
+      --line: #2a3036;
+      --panel: #191d22;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+    button,
+    select {
+      padding: 8px 12px;
+      border-radius: 9px;
+      display: inline-flex;
+      gap: 9px;
+      align-items: center;
+      justify-content: center;
+    }
+    button:hover,
+    button[aria-pressed="true"],
+    select {
+      background: #282e35;
+    }
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--mint);
+    }
+    svg {
+      vertical-align: middle;
+      flex: none;
+    }
+    header,
+    .row,
+    .brand,
+    nav,
+    form {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    header {
+      height: 72px;
+      border-bottom: 1px solid var(--line);
+      padding: 0 2.3vw;
+      background: #161a1e;
+      gap: 3vw;
+    }
+    .brand {
+      font-size: 22px;
+      font-weight: 720;
+      letter-spacing: -1px;
+    }
+    .mark,
+    .avatar {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: var(--mint);
+      color: #10241e;
+    }
+    .brand .mark {
+      transform: rotate(-6deg);
+    }
+    .avatar {
+      border-radius: 50%;
+      background: #343143;
+      color: #d2c6ff;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    nav {
+      gap: 4px;
+      color: #bfc5ce;
+    }
+    nav button[aria-pressed="true"] {
+      color: var(--mint);
+    }
+    .end {
+      margin-left: auto;
+    }
+    .muted,
+    small {
+      color: var(--muted);
+    }
+    small {
+      font-size: 12px;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(304px, 25vw, 395px);
+      max-width: 1720px;
+      margin: auto;
+    }
+    section {
+      padding: 26px 2.3vw;
+      min-width: 0;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 26px;
+      letter-spacing: -1px;
+    }
+    h2 {
+      font-size: 16px;
+      letter-spacing: -0.35px;
+      font-weight: 620;
+    }
+    select {
+      border: 1px solid #373e46;
+      font-size: 13px;
+    }
+    article,
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+    }
+    article {
+      margin-top: 18px;
+      padding: 20px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-top: 20px;
+    }
+    .stat {
+      padding: 16px 18px;
+      display: block;
+      text-align: left;
+    }
+    .stat b {
+      font-size: 29px;
+      letter-spacing: -1px;
+      display: block;
+      margin-top: 6px;
+    }
+    .stat svg {
+      margin-left: auto;
+      color: var(--tone);
+    }
+    .stat .row {
+      font-size: 13px;
+      color: #c4c9d3;
+    }
+    .stat[aria-pressed="true"] {
+      box-shadow: inset 0 0 0 1px var(--tone);
+    }
+    .chart {
+      display: flex;
+      align-items: center;
+      gap: 5%;
+      margin-top: 16px;
+    }
+    .chart svg {
+      width: 64%;
+      height: auto;
+      overflow: visible;
+    }
+    .breakdown {
+      flex: 1;
+      min-width: 145px;
+    }
+    .breakdown .row {
+      font-size: 13px;
+      margin: 14px 0 6px;
+    }
+    .track {
+      height: 6px;
+      background: #30353d;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .track div {
+      height: 100%;
+      background: #ec9e87;
+      border-radius: 4px;
+    }
+    .scroll {
+      overflow-x: auto;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      text-align: left;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    th,
+    td {
+      padding: 13px 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    th {
+      font-weight: 450;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    td button {
+      padding: 4px 6px;
+      font-size: 13px;
+    }
+    td small {
+      display: block;
+    }
+    tr.selected {
+      background: #222d2c;
+    }
+    td:first-child button {
+      font-weight: 600;
+    }
+    td:first-child {
+      text-align: left;
+    }
+    td:first-child small {
+      padding-left: 6px;
+    }
+    .pill {
+      padding: 5px 9px;
+      font-size: 12px;
+      border-radius: 7px;
+      background: color-mix(in srgb, currentColor 11%, transparent);
+    }
+    .Applied {
+      color: #8bbcff;
+    }
+    .HR {
+      color: #d6b2ff;
+    }
+    .Technical {
+      color: #ffd594;
+    }
+    .Offer {
+      color: var(--mint);
+    }
+    .Rejected {
+      color: #ffab98;
+    }
+    aside {
+      height: calc(100dvh - 72px);
+      position: sticky;
+      top: 0;
+      border-left: 1px solid var(--line);
+      padding: 24px 18px;
+      background: #161a1e;
+      display: flex;
+      flex-direction: column;
+    }
+    .thread {
+      overflow: auto;
+      flex: 1;
+      padding: 14px 2px;
+    }
+    .thread p {
+      background: #22272e;
+      padding: 13px 15px;
+      border-radius: 4px 15px 15px 15px;
+      margin: 12px 0;
+      line-height: 1.6;
+    }
+    .thread .user {
+      background: #253c37;
+      border-radius: 15px 4px 15px 15px;
+      margin-left: 20px;
+    }
+    .accent {
+      color: var(--mint);
+    }
+    .choice {
+      border: 1px solid #37443f;
+      text-align: left;
+      color: #c5efdf;
+      font-size: 13px;
+      justify-content: start;
+      margin-bottom: 9px;
+    }
+    .send {
+      background: var(--mint);
+      color: #112b22;
+      padding: 8px;
+    }
+    .send:hover {
+      background: #95f6da;
+    }
+    form {
+      padding: 10px 10px 10px 14px;
+      background: #21262c;
+      border-radius: 14px;
+      border: 1px solid #343b43;
+    }
+    input {
+      min-width: 0;
+      width: 100%;
+      cursor: text;
+    }
+    aside > small {
+      margin-top: 10px;
+    }
+    dialog {
+      background: #1e242b;
+      max-width: min(420px, 92%);
+      color: white;
+      border-radius: 18px;
+      border: 1px solid #393f49;
+      padding: 24px;
+    }
+    dialog::backdrop {
+      background: #030912aa;
+    }
+    dialog p {
+      margin: 14px 0;
+    }
+    #target {
+      font-size: 12px;
+      color: #abc8c0;
+      display: block;
+      margin-top: 15px;
+    }
+    #toggle {
+      display: none;
+    }
+    @media (max-width: 1060px) {
+      .stats {
+        gap: 7px;
+      }
+      .stat {
+        padding: 12px;
+      }
+      .stat .row {
+        gap: 3px;
+        font-size: 12px;
+      }
+      .chart {
+        gap: 3%;
+      }
+      .chart svg {
+        width: 59%;
+      }
+      header {
+        gap: 15px;
+      }
+    }
+    @media (max-width: 910px) {
+      main {
+        display: block;
+      }
+      aside {
+        position: fixed;
+        inset: auto 0 0;
+        height: min(80dvh, 570px);
+        z-index: 1;
+        border-top: 1px solid var(--line);
+        border-radius: 20px 20px 0 0;
+        box-shadow: 0 -20px 80px #0006;
+      }
+      aside:not(.open) {
+        display: none;
+      }
+      #toggle {
+        display: flex;
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        padding: 13px;
+        border-radius: 24px;
+      }
+      section {
+        padding: 20px 15px 85px;
+      }
+      header {
+        height: auto;
+        padding: 12px 15px;
+        flex-wrap: wrap;
+      }
+      nav {
+        order: 3;
+        width: 100%;
+        font-size: 13px;
+      }
+      nav button {
+        flex: 1;
+        padding: 8px 3px;
+      }
+      .stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .chart {
+        display: block;
+      }
+      .chart svg {
+        width: 100%;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      .chart svg text {
+        font-size: 16px;
+      }
+      article {
+        padding: 14px;
+      }
+      .avatar {
+        display: none;
+      }
+    }
+    @media (min-width: 911px) {
+      #close {
+        display: none;
+      }
+    }
+    [hidden] {
+      display: none !important;
+    }
+
+    #settings {
+      max-width: 795px;
+      margin: 0 auto;
+    }
+    #settings h2 {
+      margin-bottom: 6px;
+    }
+    #settings p {
+      font-size: 13px;
+      color: #acb6c3;
+    }
+    #settings article {
+      padding: clamp(16px, 2vw, 30px);
+    }
+    #settings label,
+    .caption {
+      display: block;
+      font-weight: 600;
+      margin: 24px 0 9px;
+    }
+    .providers {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .providers button {
+      border: 1px solid #394048;
+      justify-content: flex-start;
+      text-align: left;
+      padding: 16px;
+      background: #14181d;
+    }
+    .providers button[aria-pressed="true"] {
+      border-color: var(--mint);
+      background: #1d302c;
+    }
+    .providers button:before {
+      content: "";
+      border-radius: 50%;
+      width: 14px;
+      height: 14px;
+      border: 1px solid #778089;
+      flex: none;
+    }
+    .providers button[aria-pressed="true"]:before {
+      background: var(--mint);
+      box-shadow: inset 0 0 0 3px #1d302c;
+      border-color: var(--mint);
+    }
+    .providers small {
+      display: block;
+    }
+    #settings select,
+    .credential {
+      background: #12161b;
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #363d45;
+      border-radius: 10px;
+    }
+    .credential {
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .credential button {
+      background: #29313a;
+    }
+    #settings .fine {
+      font-size: 12px;
+      margin-top: 9px;
+    }
+    #settings .footer {
+      margin-top: 24px;
+      border-top: 1px solid var(--line);
+      padding-top: 20px;
+      flex-wrap: wrap;
+    }
+    #settings .send {
+      padding: 10px 16px;
+      font-weight: 600;
+    }
+    #settings button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    #disconnect {
+      color: #ffa48c;
+    }
+    #notice {
+      min-height: 24px;
+      margin-top: 10px;
+      color: var(--mint);
+    }
+    #current {
+      margin-top: 10px;
+      color: #b6bfca;
+      font-size: 12px;
+    }
+    #current:hover {
+      color: var(--mint);
+    }
+    @media (max-width: 1100px) {
+      header {
+        gap: 12px;
+      }
+      nav button {
+        padding: 8px 7px;
+      }
+    }
+    @media (max-width: 690px) {
+      nav button {
+        flex-direction: column;
+        font-size: 11px;
+        padding: 6px 1px;
+        gap: 5px;
+      }
+      .providers button {
+        padding: 12px 8px;
+        font-size: 13px;
+      }
+      .providers {
+        gap: 7px;
+      }
+      .credential {
+        gap: 5px;
+      }
+      .footer {
+        gap: 3px;
+      }
+    }
+  </style>
+  <header>
+    <div class="brand">
+      <span class="mark"
+        ><svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="23"
+          height="23"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-waypoints"
+          aria-hidden="true"
+        >
+          <path d="m10.586 5.414-5.172 5.172"></path>
+          <path d="m18.586 13.414-5.172 5.172"></path>
+          <path d="M6 12h12"></path>
+          <circle cx="12" cy="20" r="2"></circle>
+          <circle cx="12" cy="4" r="2"></circle>
+          <circle cx="20" cy="12" r="2"></circle>
+          <circle cx="4" cy="12" r="2"></circle></svg></span
+      >Roletrail
+    </div>
+    <nav>
+      <button data-page="Overview">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-layout-dashboard"
+          aria-hidden="true"
+        >
+          <rect width="7" height="9" x="3" y="3" rx="1"></rect>
+          <rect width="7" height="5" x="14" y="3" rx="1"></rect>
+          <rect width="7" height="9" x="14" y="12" rx="1"></rect>
+          <rect width="7" height="5" x="3" y="16" rx="1"></rect>
+        </svg>
+        Overview</button
+      ><button data-page="Applications">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-briefcase-business"
+          aria-hidden="true"
+        >
+          <path d="M12 12h.01"></path>
+          <path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>
+          <path d="M22 13a18.15 18.15 0 0 1-20 0"></path>
+          <rect width="20" height="14" x="2" y="6" rx="2"></rect>
+        </svg>
+        Applications</button
+      ><button data-page="Analytics">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-chart-no-axes-combined"
+          aria-hidden="true"
+        >
+          <path d="M12 16v5"></path>
+          <path d="M16 14.639V21"></path>
+          <path d="M20 10.656V21"></path>
+          <path
+            d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"
+          ></path>
+          <path d="M4 18.463V21"></path>
+          <path d="M8 14.656V21"></path>
+        </svg>
+        Analytics
+      </button>
+      <button data-page="Settings">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-settings-2"
+          aria-hidden="true"
+        >
+          <path d="M14 17H5"></path>
+          <path d="M19 7h-9"></path>
+          <circle cx="17" cy="17" r="3"></circle>
+          <circle cx="7" cy="7" r="3"></circle>
+        </svg>
+        Settings
+      </button>
+    </nav>
+    <small class="end">Interactive demo</small><span class="avatar">SK</span>
+  </header>
+  <main>
+    <section id="dashboard">
+      <div class="row">
+        <h1 id="title">Overview</h1>
+        <select aria-label="Application period" class="end" id="period">
+          <option value="6">Jul – Dec 2026</option>
+          <option value="3">Oct – Dec 2026</option>
+          <option value="1">December 2026</option>
+        </select>
+      </div>
+      <div class="stats" id="stats"></div>
+      <article id="analytics">
+        <div class="row">
+          <h2>Application activity</h2>
+          <small class="end">By application date</small>
+        </div>
+        <div class="chart">
+          <svg
+            viewBox="0 0 530 205"
+            id="graph"
+            role="img"
+            aria-label="Applications by month"
+          ></svg>
+          <div class="breakdown">
+            <b>Rejections by stage</b>
+            <div id="losses"></div>
+          </div>
+        </div>
+      </article>
+      <article id="applications">
+        <div class="row">
+          <h2 id="listTitle"></h2>
+          <button id="all" class="end accent">
+            View all
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-arrow-up-right"
+              aria-hidden="true"
+            >
+              <path d="M7 7h10v10"></path>
+              <path d="M7 17 17 7"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Company &amp; role</th>
+                <th>Applied</th>
+                <th>Resume</th>
+                <th>Stage</th>
+                <th>Outcome</th>
+              </tr>
+            </thead>
+            <tbody id="list"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+    <section id="preferences" hidden>
+      <div id="settings">
+        <h1>Settings</h1>
+        <article>
+          <h2 class="row">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-key-round"
+              aria-hidden="true"
+            >
+              <path
+                d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"
+              ></path>
+              <circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle>
+            </svg>
+            AI connection
+          </h2>
+          <p>
+            Your Roletrail subscription covers tracking and analytics. AI usage
+            is billed separately to your provider account.
+          </p>
+          <div class="caption">Provider</div>
+          <div class="providers">
+            <button data-provider="OpenAI">
+              <span>OpenAI<small>GPT</small></span></button
+            ><button data-provider="Anthropic">
+              <span>Anthropic<small>Claude</small></span>
+            </button>
+          </div>
+          <label for="model">Model</label>
+          <select id="model"></select>
+          <p class="fine">Reasoning effort · Medium</p>
+          <span class="caption">API key</span>
+          <div class="credential row">
+            <span id="masked"></span><button id="sample">Use demo key</button>
+          </div>
+          <p class="fine">
+            Demo only. Real API keys are disabled. No data is sent to either
+            provider.
+          </p>
+          <div class="footer row">
+            <button id="disconnect">Disconnect</button
+            ><button class="end" id="cancel">Cancel</button
+            ><button class="send" id="save">Save changes</button>
+          </div>
+          <p id="notice" role="status"></p>
+        </article>
+        <article>
+          <h2 class="row">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-shield-check"
+              aria-hidden="true"
+            >
+              <path
+                d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+              ></path>
+              <path d="m9 12 2 2 4-4"></path>
+            </svg>
+            Active connection
+          </h2>
+          <p id="summary"></p>
+          <p class="fine">
+            Switching providers starts a fresh AI conversation. Your
+            applications stay in place. We never switch to another account
+            automatically.
+          </p>
+        </article>
+      </div>
+    </section>
+    <button id="toggle" class="send">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="lucide lucide-sparkles lucide-stars"
+        aria-hidden="true"
+      >
+        <path
+          d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+        ></path>
+        <path d="M20 2v4"></path>
+        <path d="M22 4h-4"></path>
+        <circle cx="4" cy="20" r="2"></circle>
+      </svg>
+      Assistant
+    </button>
+    <aside>
+      <div class="row">
+        <span class="accent"
+          ><svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-sparkles lucide-stars"
+            aria-hidden="true"
+          >
+            <path
+              d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+            ></path>
+            <path d="M20 2v4"></path>
+            <path d="M22 4h-4"></path>
+            <circle cx="4" cy="20" r="2"></circle></svg
+        ></span>
+        <h2>Assistant</h2>
+        <button class="end muted" id="reset">Reset demo</button
+        ><button id="close" aria-label="Close">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-x"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <button id="current"></button><span id="target"></span>
+      <div class="thread" id="thread" aria-live="polite"></div>
+      <button class="choice" id="reject">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-corner-down-right"
+          aria-hidden="true"
+        >
+          <path d="m15 10 5 5-5 5"></path>
+          <path d="M4 4v7a4 4 0 0 0 4 4h12"></path>
+        </svg>
+        I didn’t pass the technical interview.</button
+      ><button class="choice" id="hr">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lucide lucide-corner-down-right"
+          aria-hidden="true"
+        >
+          <path d="m15 10 5 5-5 5"></path>
+          <path d="M4 4v7a4 4 0 0 0 4 4h12"></path>
+        </svg>
+        I’m waiting for the HR interview.
+      </button>
+      <form>
+        <input
+          placeholder="Update the selected role…"
+          aria-label="Update role"
+        /><button class="send" aria-label="Send">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-arrow-up"
+            aria-hidden="true"
+          >
+            <path d="m5 12 7-7 7 7"></path>
+            <path d="M12 19V5"></path>
+          </svg>
+        </button>
+      </form>
+      <small
+        >Simulated chat · Try “HR”, “technical rejection” or “offer”. Changes
+        live in this tab.</small
+      >
+    </aside>
+  </main>
+  <dialog>
+    <h2 id="file"></h2>
+    <p id="fileinfo"></p>
+    <small>Illustrative CV preview · No personal data</small>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      months = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const seed = [
+      "Kite Labs",
+      "Orbit",
+      "Fieldwork",
+      "Forma",
+      "Northstar",
+      "Luma",
+      "Beacon",
+      "Aperture",
+      "Finch",
+      "Studio One",
+      "Signal",
+      "Glide",
+      "Echo",
+      "Tidal",
+      "Nexus",
+      "Flow",
+      "Kepler",
+      "Ocean",
+      "Arc",
+      "Coda",
+      "Cloudline",
+      "Nori",
+      "Meridian",
+      "Atlas",
+      "Vertex",
+      "Cloudwell",
+      "Pine",
+      "Linear Bay",
+      "Daylight",
+      "Slope",
+      "Peak",
+      "Mint",
+      "Drift",
+      "Bloom",
+      "Canopy",
+      "Fold",
+      "Loft",
+      "Ever",
+      "Gauge",
+      "Ridge",
+    ];
+    const jobs = seed.map((name, i) => ({
+      name,
+      role: ["Backend Engineer", "Platform Engineer", "AI Engineer"][i % 3],
+      cv: ["Node v3", "Cloud v2", "AI v1"][i % 3],
+      month: i < 10 ? 5 : i < 17 ? 4 : i < 26 ? 3 : i < 31 ? 2 : i < 37 ? 1 : 0,
+      stage: [
+        "Technical",
+        "HR",
+        "Applied",
+        "Offer",
+        "Technical",
+        "HR",
+        "Applied",
+        "HR",
+      ][i % 8],
+      lost: [4, 5, 7].includes(i % 8),
+    }));
+    const initial = structuredClone(jobs);
+    let selected = jobs[0],
+      page = "Overview",
+      filter = "",
+      undo = null;
+    function say(text, user = false) {
+      const el = document.createElement("p");
+      el.textContent = text;
+      if (user) el.className = "user";
+      $("#thread").append(el);
+      $("#thread").scrollTop = $("#thread").scrollHeight;
+    }
+
+    const models = {
+      OpenAI: ["GPT-6.1 Terra", "GPT-6.2 Sol"],
+      Anthropic: ["Claude Sonnet 5.6", "Claude Opus 5.6"],
+    };
+    let connection = null,
+      provider,
+      demoKey;
+    function reflect() {
+      const status = connection
+        ? connection.provider + " · " + connection.model
+        : "No AI connection";
+      $("#current").textContent = status + " ↗";
+      $("#summary").textContent = connection
+        ? status + " · Medium · Demo"
+        : "Choose a provider and use a demo key to preview the connection.";
+      $("#disconnect").hidden = !connection;
+    }
+    function selectProvider(name) {
+      provider = name;
+      document
+        .querySelectorAll("[data-provider]")
+        .forEach((b) =>
+          b.setAttribute("aria-pressed", b.dataset.provider === name),
+        );
+      $("#model").replaceChildren(...models[name].map((m) => new Option(m, m)));
+      demoKey = connection?.provider === name ? connection.key : null;
+      if (demoKey) $("#model").value = connection.model;
+      $("#notice").textContent = "";
+      showKey();
+    }
+    function showKey() {
+      $("#masked").textContent = demoKey
+        ? "•••• •••• " + demoKey
+        : "No key connected";
+      $("#sample").textContent = demoKey ? "Replace demo key" : "Use demo key";
+      $("#save").disabled = !demoKey;
+    }
+    function edit() {
+      selectProvider(connection?.provider ?? "OpenAI");
+      reflect();
+    }
+    document
+      .querySelectorAll("[data-provider]")
+      .forEach((b) => (b.onclick = () => selectProvider(b.dataset.provider)));
+    $("#sample").onclick = () => {
+      const prefix = provider === "OpenAI" ? "GP" : "CL";
+      demoKey = prefix + (demoKey === prefix + "01" ? "02" : "01");
+      showKey();
+      $("#notice").textContent = "Test credential selected. Save to apply.";
+    };
+    $("#cancel").onclick = edit;
+    $("#save").onclick = () => {
+      if (!demoKey) return;
+      const changed = connection?.provider !== provider;
+      connection = { provider, model: $("#model").value, key: demoKey };
+      if (changed) $("#thread").replaceChildren();
+      reflect();
+      $("#notice").textContent = "Demo connection saved for this tab.";
+      say("Demo mode · " + connection.model + " selected.");
+    };
+    $("#disconnect").onclick = () => {
+      connection = null;
+      edit();
+      $("#notice").textContent = "Demo key removed.";
+      $("#thread").replaceChildren();
+      say("AI disconnected. Scripted demo actions are still available.");
+    };
+    $("#current").onclick = () => {
+      $("aside").classList.remove("open");
+      $('[data-page="Settings"]').click();
+    };
+    function draw() {
+      const settings = page === "Settings";
+      $("#dashboard").hidden = settings;
+      $("#preferences").hidden = !settings;
+      if (settings) edit();
+
+      const n = Number($("#period").value),
+        rows = jobs.filter((j) => j.month >= 6 - n);
+      $("#title").textContent = page;
+      document
+        .querySelectorAll("nav button")
+        .forEach((b) =>
+          b.setAttribute("aria-pressed", b.dataset.page === page),
+        );
+      const groups = {
+        Applications: rows,
+        "In progress": rows.filter((j) => !j.lost && j.stage !== "Offer"),
+        Offers: rows.filter((j) => j.stage === "Offer"),
+        Rejected: rows.filter((j) => j.lost),
+      };
+      $("#stats").innerHTML = Object.entries(groups)
+        .map(
+          ([label, items], i) =>
+            '<button class="stat" aria-pressed="' +
+            (label === filter) +
+            '" style="--tone:' +
+            ["#88bafa", "#c6a6ff", "#65dfb7", "#f8a68c"][i] +
+            '"><span class="row">' +
+            label +
+            [
+              '<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-briefcase-business" aria-hidden="true"><path d="M12 12h.01"></path><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path><path d="M22 13a18.15 18.15 0 0 1-20 0"></path><rect width="20" height="14" x="2" y="6" rx="2"></rect></svg>',
+              '<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock-3" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6h4"></path></svg>',
+              '<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trophy" aria-hidden="true"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"></path><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"></path><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"></path><path d="M4 22h16"></path><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"></path><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"></path></svg>',
+              '<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-minus lucide-minus-circle" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path></svg>',
+            ][i] +
+            "</span><b>" +
+            items.length +
+            "</b></button>",
+        )
+        .join("");
+      document.querySelectorAll(".stat").forEach(
+        (b, i) =>
+          (b.onclick = () => {
+            filter = Object.keys(groups)[i];
+            page = "Applications";
+            draw();
+          }),
+      );
+      $("#analytics").hidden = page === "Applications";
+      $("#applications").hidden = page === "Analytics";
+      const counts = months
+        .map((m, i) => rows.filter((j) => j.month === i).length)
+        .slice(-n);
+      $("#graph").innerHTML =
+        [0, 3, 6, 9, 12]
+          .map(
+            (v) =>
+              '<path d="M30 ' +
+              (168 - v * 12) +
+              'h490" stroke="#333942" stroke-dasharray="4 5"/><text x="0" y="' +
+              (173 - v * 12) +
+              '" fill="#9ba3af">' +
+              v +
+              "</text>",
+          )
+          .join("") +
+        counts
+          .map((v, i) => {
+            const x = 30 + ((i + 0.5) * 490) / n;
+            return (
+              '<rect x="' +
+              (x - 21) +
+              '" y="' +
+              (168 - v * 12) +
+              '" width="42" height="' +
+              v * 12 +
+              '" rx="6" fill="' +
+              (i === n - 1 ? "#6ae3bc" : "#628eea") +
+              '"/><text fill="white" text-anchor="middle" x="' +
+              x +
+              '" y="' +
+              (160 - v * 12) +
+              '">' +
+              v +
+              '</text><text text-anchor="middle" fill="#a1a7b1" x="' +
+              x +
+              '" y="195">' +
+              months[i + 6 - n] +
+              "</text>"
+            );
+          })
+          .join("");
+      $("#losses").innerHTML = ["Applied", "HR", "Technical"]
+        .map((s) => {
+          const v = groups.Rejected.filter((j) => j.stage === s).length;
+          return (
+            '<div class="row">' +
+            (s === "Applied" ? "Before HR" : s) +
+            '<b class="end">' +
+            v +
+            '</b></div><div class="track"><div style="width:' +
+            (100 * v) / Math.max(groups.Rejected.length, 1) +
+            '%"></div></div>'
+          );
+        })
+        .join("");
+      const entries = groups[filter] || rows;
+      $("#listTitle").textContent =
+        page === "Overview"
+          ? "Recent applications"
+          : (filter || "All applications") + " · " + entries.length;
+      $("#all").hidden = page === "Applications" && !filter;
+      $("#list").innerHTML = entries
+        .slice(0, page === "Overview" ? 5 : undefined)
+        .map(
+          (j) =>
+            '<tr class="' +
+            (j === selected ? "selected" : "") +
+            '"><td><button data-job="' +
+            jobs.indexOf(j) +
+            '">' +
+            j.name +
+            ' <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-square" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path></svg></button><small>' +
+            j.role +
+            "</small></td><td>" +
+            months[j.month] +
+            " " +
+            (26 - (jobs.indexOf(j) % 10) * 2) +
+            '</td><td><button data-file="' +
+            jobs.indexOf(j) +
+            '"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg> ' +
+            j.cv +
+            "</button></td><td>" +
+            j.stage +
+            '</td><td><span class="pill ' +
+            (j.lost ? "Rejected" : j.stage) +
+            '">' +
+            (j.lost ? "Rejected" : j.stage === "Offer" ? "Offer" : "Active") +
+            "</span></td></tr>",
+        )
+        .join("");
+      $("#target").textContent = selected.name + " · " + selected.role;
+    }
+    function start() {
+      connection = null;
+      reflect();
+      jobs.forEach((j, i) => Object.assign(j, initial[i]));
+      selected = jobs[0];
+      undo = null;
+      page = "Overview";
+      filter = "";
+      $("#period").value = "6";
+      $("#thread").replaceChildren();
+      say("Select a company in the table to focus our conversation.");
+      say(
+        "I applied to Kite Labs with Node v3. I’m at the technical round.",
+        true,
+      );
+      say("Kite Labs is tracked. How did the interview go?");
+      draw();
+    }
+    function update(text) {
+      if (!text.trim()) return;
+      say(text, true);
+      const stage = /technical|технич/i.test(text)
+        ? "Technical"
+        : /\bhr\b|рекрутер/i.test(text)
+          ? "HR"
+          : /offer|оффер/i.test(text)
+            ? "Offer"
+            : null;
+      if (!stage) {
+        say("Try one of the two suggested updates below.");
+        return;
+      }
+      const job = selected,
+        old = { ...job },
+        lost = /reject|fail|didn.t pass|отказ|не прош/i.test(text);
+      if (job.stage === stage && job.lost === lost) {
+        say("Already up to date.");
+        return;
+      }
+      job.stage = stage;
+      job.lost = lost;
+      draw();
+      say(
+        job.name +
+          " · " +
+          stage +
+          " · " +
+          (lost ? "Rejected" : stage === "Offer" ? "Offer received" : "Active"),
+      );
+      undo?.remove();
+      undo = document.createElement("button");
+      undo.textContent = "Undo update";
+      undo.className = "accent";
+      undo.onclick = () => {
+        Object.assign(job, old);
+        undo.remove();
+        draw();
+        say("Restored " + job.name + ".");
+      };
+      $("#thread").append(undo);
+      $("#thread").scrollTop = $("#thread").scrollHeight;
+    }
+    $("nav").onclick = (e) => {
+      const b = e.target.closest("button");
+      if (b) {
+        page = b.dataset.page;
+        filter = "";
+        draw();
+      }
+    };
+    $("#period").onchange = draw;
+    $("#all").onclick = () => {
+      page = "Applications";
+      filter = "";
+      draw();
+    };
+    $("#list").onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.file) {
+        const j = jobs[b.dataset.file];
+        $("#file").textContent = j.cv + " · " + j.role;
+        $("#fileinfo").textContent =
+          "Sent to " +
+          j.name +
+          ". Skills: " +
+          [
+            "Node.js, PostgreSQL, Redis",
+            "Kubernetes, AWS, Terraform",
+            "TypeScript, OpenAI, retrieval",
+          ][jobs.indexOf(j) % 3];
+        $("dialog").showModal();
+        return;
+      }
+      selected = jobs[b.dataset.job];
+      draw();
+      say("Now tracking updates for " + selected.name + ".");
+      $("aside").classList.add("open");
+    };
+    $("#toggle").onclick = () => $("aside").classList.add("open");
+    $("#close").onclick = () => $("aside").classList.remove("open");
+    $("#reset").onclick = start;
+    $("#reject").onclick = () => update($("#reject").textContent);
+    $("#hr").onclick = () => update($("#hr").textContent);
+    $("aside form").onsubmit = (e) => {
+      e.preventDefault();
+      update($("input").value);
+      $("input").value = "";
+    };
+    start();
+    if (location.hash === "#settings") $("#current").click();
+  </script>
+</html>

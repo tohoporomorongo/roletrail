@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+cluster=${KIND_CLUSTER:-roletrail}
+kube() {
+  kubectl --context "kind-$cluster" "$@"
+}
+
+kube get nodes
+kind load docker-image roletrail-api:local roletrail-ai:local --name "$cluster"
+
+# Pass only the required settings through stdin, never through CLI arguments.
+node --env-file=.env --input-type=module <<'JS' | kube apply --server-side -f -
+const env = process.env;
+for (const name of ["CAREER_DB_PASSWORD", "OPENAI_API_KEY", "AI_SERVICE_TOKEN"]) {
+  if (!env[name]) throw new Error("Set " + name + " in .env");
+}
+const pick = (...names) => Object.fromEntries(names.map((name) => [name, env[name]]));
+function secret(name, values) {
+  const data = {};
+  for (const [key, value] of Object.entries(values)) {
+    if (value) data[key] = Buffer.from(value).toString("base64");
+  }
+  return { apiVersion: "v1", kind: "Secret", metadata: { name }, data };
+}
+console.log(JSON.stringify({
+  apiVersion: "v1", kind: "List",
+  items: [
+    secret("database", { password: env.CAREER_DB_PASSWORD }),
+    secret("openai", pick("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "MODEL", "AI_SERVICE_TOKEN")),
+    secret("api-settings", pick(
+      "AI_SERVICE_TOKEN", "AI_KEYS_SECRET", "AI_USER_KEY_PROVIDERS", "AI_OWNER_EMAIL", "COOKIE_SECURE", "SMTP_URL", "MAIL_FROM",
+      "S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY",
+    )),
+  ],
+}));
+JS
+
+kube create configmap resume --from-file=data/resume.md --dry-run=client -o yaml |
+  kube apply -f -
+kube create configmap nginx-config --from-file=default.conf=infra/k8s/nginx.conf --dry-run=client -o yaml |
+  kube apply -f -
+
+for service in api ai nginx; do
+  result=$(kube apply -f "infra/k8s/$service.yaml")
+  echo "$result"
+  # Reload local images and secrets if the pod template stayed the same.
+  if [[ "$result" == *"deployment.apps/$service unchanged"* ]]; then
+    kube rollout restart "deployment/$service"
+  fi
+done
+kube apply -f infra/k8s/hpa.yaml
+kube rollout status deployment/api --timeout=90s
+kube rollout status deployment/ai --timeout=90s
+kube rollout status deployment/nginx --timeout=90s
+kube apply -f infra/k8s/gateway.yaml

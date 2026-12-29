@@ -1,0 +1,47 @@
+{
+  "name": "@roletrail/api",
+  "private": true,
+  "scripts": {
+    "mail:demo": "node --import tsx local-mail.mjs",
+    "mail:check": "node --import tsx src/mail/check.ts",
+    "dev": "node --watch --import tsx src/start.ts",
+    "api": "node --import tsx src/start.ts",
+    "start": "node dist/start.js",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx tests/run.ts",
+    "format": "prettier --write src tests/*.test.ts",
+    "format:check": "prettier --check src tests/*.test.ts",
+    "storage:migrate": "node --import tsx src/storage/migrate.ts",
+    "db:seed": "node --import tsx src/seed.ts",
+    "prebuild": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "5.9"
+  },
+  "type": "module",
+  "dependencies": {
+    "@nestjs/common": "^11.2.15",
+    "@nestjs/core": "^11.2.15",
+    "@nestjs/platform-express": "^11.2.15",
+    "@redis/client": "^6.4.0",
+    "aws4fetch": "^1.0.20",
+    "@roletrail/telemetry": "1.0.0",
+    "express": "^5.3.0",
+    "fflate": "^0.8.4",
+    "nodemailer": "^11.4.1",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  }
+}

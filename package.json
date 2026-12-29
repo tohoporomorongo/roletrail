@@ -1,0 +1,41 @@
+{
+  "name": "roletrail",
+  "private": true,
+  "workspaces": [
+    "packages/telemetry",
+    "services/api",
+    "services/ai",
+    "web"
+  ],
+  "scripts": {
+    "monitor": "node infra/monitor.mjs",
+    "mail:check": "npm run mail:check -w services/api",
+    "dev": "npm run build -w web && concurrently -k -n api,ai \"npm run dev -w services/api\" \"npm run dev -w services/ai\"",
+    "dev:web": "npm run dev -w web",
+    "api": "npm run api -w services/api",
+    "start": "npm run build && concurrently -k -n api,ai \"npm start -w services/api\" \"npm start -w services/ai\"",
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run build -w web && npm test --workspaces",
+    "format": "npm run format --workspaces",
+    "format:check": "npm run format:check --workspaces",
+    "db:seed": "npm run db:seed --workspace services/api",
+    "storage:migrate": "npm run storage:migrate -w services/api",
+    "ai": "npm run ai -w services/ai",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "npm run lint -- --fix && npm run format",
+    "roletrail": "npm install --no-audit --no-fund && node infra/ensure-env.mjs && docker compose up -d --wait db redis && npm run db:seed && concurrently -n api,ai,web \"npm run dev -w services/api\" \"npm run dev -w services/ai\" \"npm run dev:roletrail\"",
+    "roletrail:storage": "node infra/storage-env.mjs && docker compose -f compose.yaml -f infra/compose.storage.yaml up -d --wait db redis mailpit storage && npm run build:roletrail && npm run mail:demo -w services/api -- --storage",
+    "roletrail:mail": "docker compose up -d --wait db redis mailpit && npm run build:roletrail && npm run mail:demo -w services/api",
+    "dev:roletrail": "npm run dev:roletrail -w web",
+    "build:roletrail": "npm run build:roletrail -w web"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.1.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript-eslint": "^8.78.0"
+  }
+}

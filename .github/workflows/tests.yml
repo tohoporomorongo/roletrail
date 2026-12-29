@@ -1,0 +1,61 @@
+name: Tests
+
+on:
+  push:
+    branches: ['feature/**', 'fix/**', 'chore/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 10
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: career_assistant
+          POSTGRES_USER: career
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U career -d career_assistant"
+          --health-interval 3s --health-timeout 3s --health-retries 10
+    env:
+      CAREER_DB_PASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+      - name: Exercise deployment failures and rollback
+        run: bash infra/release-check.sh
+      - name: Check monitoring configuration and alert rules
+        run: |
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/infra/monitoring:/etc/prometheus:ro" \
+            prom/prometheus:v3.17.0 check config /etc/prometheus/prometheus.yml
+      - name: Rehearse a PostgreSQL restore with synthetic data
+        run: bash infra/restore-check.sh
+      - run: npm run db:seed
+      - run: npm test
+        env:
+          TEST_POSTGRES: '1'
+          TEST_REDIS: '1'

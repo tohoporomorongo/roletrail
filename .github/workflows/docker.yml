@@ -1,0 +1,29 @@
+name: Docker
+
+on:
+  push:
+    branches: ['feature/**', 'fix/**', 'chore/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        service: [api, ai]
+    name: Build ${{ matrix.service }} image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -f services/${{ matrix.service }}/Dockerfile -t roletrail-${{ matrix.service }}:ci .

@@ -1,0 +1,110 @@
+services:
+  mailpit:
+    profiles: [mail]
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    environment:
+      MP_MAX_MESSAGES: "50"
+      MP_MAX_AGE: "1h"
+
+  api:
+    image: roletrail-api:local
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    depends_on:
+      redis:
+        condition: service_started
+      db:
+        condition: service_healthy
+    environment:
+      CAREER_DB_HOST: db
+      REDIS_URL: redis://redis:6379
+      CAREER_DB_PASSWORD: ${CAREER_DB_PASSWORD:?Set CAREER_DB_PASSWORD in .env}
+      AI_URL: http://ai:8000
+      AI_OWNER_EMAIL: ${AI_OWNER_EMAIL:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      CLAMD_HOST: ${CLAMD_HOST:-}
+      CLAMD_PORT: ${CLAMD_PORT:-3310}
+      ROLETRAIL_ONLY: ${ROLETRAIL_ONLY:-false}
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-}
+      BILLING_MODE: ${BILLING_MODE:-off}
+      PADDLE_API_KEY: ${PADDLE_API_KEY:-}
+      PADDLE_CLIENT_TOKEN: ${PADDLE_CLIENT_TOKEN:-}
+      PADDLE_WEBHOOK_SECRET: ${PADDLE_WEBHOOK_SECRET:-}
+      PADDLE_PORTAL_URL: ${PADDLE_PORTAL_URL:-}
+      PADDLE_WEEK: ${PADDLE_WEEK:-}
+      PADDLE_MONTH: ${PADDLE_MONTH:-}
+      PADDLE_YEAR: ${PADDLE_YEAR:-}
+      AI_KEYS_SECRET: ${AI_KEYS_SECRET:-}
+      AI_USER_KEY_PROVIDERS: ${AI_USER_KEY_PROVIDERS:-Anthropic}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-Roletrail <no-reply@localhost>}
+    ports:
+      - "127.0.0.1:${DOCKER_API_PORT:-3001}:3000"
+    volumes:
+      - ./data/resume.md:/app/data/resume.md:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+      start_interval: 1s
+      start_period: 5s
+
+  ai:
+    image: roletrail-ai:local
+    build:
+      context: .
+      dockerfile: services/ai/Dockerfile
+    environment:
+      API_URL: http://api:3000
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      MODEL: ${MODEL:-gpt-6.1-terra}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+      start_interval: 1s
+      start_period: 5s
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 5
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: career_assistant
+      POSTGRES_USER: career
+      POSTGRES_PASSWORD: ${CAREER_DB_PASSWORD:?Set CAREER_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U career -d career_assistant"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:

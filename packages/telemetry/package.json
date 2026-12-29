@@ -1,0 +1,18 @@
+{
+  "name": "@roletrail/telemetry",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "scripts": {
+    "test": "node --test test.js",
+    "build": "node --check index.js",
+    "typecheck": "tsc --noEmit --allowJs --checkJs --target es2022 --module nodenext --strict --skipLibCheck index.js",
+    "format": "prettier --write *.js *.ts",
+    "format:check": "prettier --check *.js *.ts"
+  },
+  "dependencies": {
+    "@prometheus-io/client": "^0.16.1"
+  }
+}
