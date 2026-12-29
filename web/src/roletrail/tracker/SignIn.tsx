@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, TextField } from "@mui/material";
 import { Waypoints } from "lucide-react";
-import { request, send } from "../../shared/http";
+import { read, request, send } from "../../shared/http";
 import { userQuery, type User } from "./api";
 
 export function Entry({
@@ -65,6 +65,14 @@ const actions: Record<Mode, string> = {
 };
 
 export function SignIn() {
+  const options = useQuery({
+    queryKey: ["auth-options"],
+    queryFn: ({ signal }) =>
+      read<{ registration: boolean; passwordReset: boolean }>(
+        "/auth/options",
+        signal,
+      ),
+  });
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -194,18 +202,22 @@ export function SignIn() {
       <div className="links">
         {mode === "signin" ? (
           <>
-            <Button
-              disabled={submit.isPending}
-              onClick={() => change("create")}
-            >
-              Create an account
-            </Button>
-            <Button
-              disabled={submit.isPending}
-              onClick={() => change("forgot")}
-            >
-              Forgot password?
-            </Button>
+            {options.data?.registration && (
+              <Button
+                disabled={submit.isPending}
+                onClick={() => change("create")}
+              >
+                Create an account
+              </Button>
+            )}
+            {options.data?.passwordReset && (
+              <Button
+                disabled={submit.isPending}
+                onClick={() => change("forgot")}
+              >
+                Forgot password?
+              </Button>
+            )}
           </>
         ) : (
           <Button

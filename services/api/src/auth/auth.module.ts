@@ -1,3 +1,4 @@
+import { allowedAccount, personal, requirePublicAccounts } from "./personal.js";
 import {
   BadRequestException,
   Body,
@@ -75,12 +76,22 @@ const wrongCode = () =>
 @Controller("api/auth")
 @UseGuards(SameOriginGuard)
 class AuthController {
+  @Get("options")
+  @Header("Cache-Control", "no-store")
+  options() {
+    return {
+      registration: !personal(),
+      passwordReset: !personal() && mailEnabled(),
+    };
+  }
+
   @Post("register")
   async register(
     @Body() body: unknown,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    requirePublicAccounts();
     await checkTraffic("register", req.ip);
 
     const input = parse(registerInput, body);
@@ -114,7 +125,7 @@ class AuthController {
     const found = await findCredentials(input.email);
     const valid = await verifyPassword(input.password, found?.passwordHash);
 
-    if (!found || !valid) {
+    if (!found || !valid || !allowedAccount(found.email)) {
       await recordFailure(input.email);
       throw new UnauthorizedException("Incorrect email or password");
     }
@@ -179,6 +190,7 @@ class AuthController {
   @Post("reset/request")
   @HttpCode(202)
   async requestReset(@Body() body: unknown, @Req() req: Request) {
+    requirePublicAccounts();
     await checkTraffic("reset", req.ip);
 
     const { email } = parse(resetRequestInput, body);
@@ -203,6 +215,8 @@ class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    requirePublicAccounts();
+
     const input = parse(resetInput, body);
     const user = await findCredentials(input.email);
 

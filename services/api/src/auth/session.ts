@@ -1,3 +1,4 @@
+import { personal, allowedAccount } from "./personal.js";
 import {
   createParamDecorator,
   ForbiddenException,
@@ -12,8 +13,9 @@ import { mailEnabled } from "../mail/mail.js";
 import { findSession, SESSION_DAYS } from "./repository.js";
 import type { User } from "./types.js";
 
-export const COOKIE =
-  process.env.ROLETRAIL_STORAGE_DEMO === "true"
+export const COOKIE = personal()
+  ? "roletrail_personal"
+  : process.env.ROLETRAIL_STORAGE_DEMO === "true"
     ? "roletrail_storage_demo"
     : process.env.ROLETRAIL_MAIL_DEMO === "true"
       ? "roletrail_mail_demo"
@@ -80,7 +82,8 @@ async function authenticate(context: ExecutionContext) {
   const token = sessionToken(req);
   const user = token ? await findSession(token) : undefined;
 
-  if (!user) throw new UnauthorizedException("Sign in to continue");
+  if (!user || !allowedAccount(user.email))
+    throw new UnauthorizedException("Sign in to continue");
 
   // A different tab may have replaced the browser cookie. This hint can only deny access.
   const expected = req.get("X-Roletrail-Account");

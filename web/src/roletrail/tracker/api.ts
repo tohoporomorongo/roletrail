@@ -226,6 +226,7 @@ export function dropPrivateData(client: QueryClient) {
 
   leaving = false;
   client.removeQueries({
-    predicate: ({ queryKey }) => queryKey[0] !== userQuery.queryKey[0],
+    predicate: ({ queryKey }) =>
+      queryKey[0] !== userQuery.queryKey[0] && queryKey[0] !== "auth-options",
   });
 }

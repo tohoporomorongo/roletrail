@@ -27,3 +27,9 @@
 !web/src/**/*.ts
 !web/src/**/*.tsx
 web/src/**/*.test.*
+!packages/
+!packages/telemetry/
+!packages/telemetry/package.json
+!packages/telemetry/index.js
+!packages/telemetry/index.d.ts
+!infra/schema.sql

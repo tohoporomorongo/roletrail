@@ -2,11 +2,13 @@
   "name": "roletrail",
   "private": true,
   "workspaces": [
+    "packages/telemetry",
     "services/api",
     "services/ai",
     "web"
   ],
   "scripts": {
+    "monitor": "node infra/monitor.mjs",
     "mail:check": "npm run mail:check -w services/api",
     "dev": "npm run build -w web && concurrently -k -n api,ai \"npm run dev -w services/api\" \"npm run dev -w services/ai\"",
     "dev:web": "npm run dev -w web",

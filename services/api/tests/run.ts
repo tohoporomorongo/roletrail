@@ -12,6 +12,7 @@ const env = {
   PGOPTIONS: "-c search_path=" + schema,
   CACHE_PREFIX: schema + ":",
   ROLETRAIL_ONLY: "false",
+  ROLETRAIL_PERSONAL: "false",
   TRUSTED_PROXY: "",
   BILLING_MODE: "off",
   CLAMD_HOST: "",

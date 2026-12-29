@@ -7,6 +7,7 @@ const storage = process.argv.includes("--storage");
 const namespace = storage ? "roletrail_storage_demo" : "roletrail_mail_demo";
 
 Object.assign(process.env, {
+  METRICS_PORT: "",
   PORT: storage ? "3020" : "3010",
   ROLETRAIL_MAIL_DEMO: "true",
   API_HOST: "127.0.0.1",

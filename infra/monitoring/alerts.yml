@@ -1,0 +1,40 @@
+groups:
+  - name: roletrail
+    rules:
+      - alert: ServiceUnreachable
+        expr: up{job="roletrail"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Cannot scrape {{ $labels.service }}. Check the container and metrics listener."
+      - alert: DependencyUnavailable
+        expr: roletrail_dependency_up{job="roletrail"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.dependency }} probes have failed for one minute."
+      - alert: RepeatedServerErrors
+        expr: sum by (service) (increase(roletrail_http_requests_total{job="roletrail",status=~"5.."}[5m])) >= 3
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "Repeated 5xx responses from {{ $labels.service }}. Inspect request IDs in logs."
+      - alert: SlowManualRequests
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(roletrail_http_duration_seconds_bucket{job="roletrail",service="api",route=~"/api/(applications|analytics|interviews).*"}[5m]))) > 2
+          and sum(increase(roletrail_http_duration_seconds_count{job="roletrail",service="api",route=~"/api/(applications|analytics|interviews).*"}[5m])) >= 10
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Manual tracking p95 exceeds two seconds. Check database latency."
+      - alert: ModelFailures
+        expr: sum by (provider) (increase(roletrail_provider_duration_seconds_count{job="roletrail",result!="ok"}[10m])) >= 3
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "Repeated failed or incomplete {{ $labels.provider }} responses."
+      - alert: LoginRateLimited
+        expr: sum(increase(roletrail_http_requests_total{service="api",route="/api/auth/login",status="429"}[15m])) >= 1
+        labels: {severity: warning}
+        annotations:
+          summary: "Login rate limit reached. Review API logs for repeated failures."

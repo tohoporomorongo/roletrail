@@ -1,3 +1,4 @@
+import { personal } from "./personal.js";
 import { createHash, createHmac } from "node:crypto";
 import { HttpException, ServiceUnavailableException } from "@nestjs/common";
 import { withRedis } from "../redis.js";
@@ -36,7 +37,7 @@ export async function checkTraffic(
   route: keyof typeof budgets,
   ip: string | undefined,
 ) {
-  if (process.env.ROLETRAIL_ONLY !== "true") return;
+  if (!personal() && process.env.ROLETRAIL_ONLY !== "true") return;
 
   const secret = process.env.AI_SERVICE_TOKEN;
 

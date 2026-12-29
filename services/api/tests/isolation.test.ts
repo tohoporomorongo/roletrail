@@ -47,3 +47,66 @@ test("dedicated Roletrail deployment requires email and hides legacy routes", as
   );
   assert.equal((await call("/auth/login", {})).status, 400);
 });
+
+test(
+  "personal mode accepts only the provisioned owner and rejects stale sessions",
+  { skip: process.env.TEST_POSTGRES !== "1" || process.env.TEST_REDIS !== "1" },
+  async (t) => {
+    const { account, password, upload, pdf } = await import("./helpers.js");
+    const { pool } = await import("../src/database.js");
+
+    process.env.ROLETRAIL_ONLY = "false";
+    process.env.ROLETRAIL_PERSONAL = "false";
+    process.env.SMTP_URL = "";
+    process.env.AI_SERVICE_TOKEN = randomUUID();
+    t.after(closeRedis);
+
+    const base = await start(t);
+    const owner = await account(t, base);
+    const other = await account(t, base);
+
+    process.env.ROLETRAIL_PERSONAL = "true";
+    process.env.AI_OWNER_EMAIL = "";
+    await assert.rejects(createApp(), /AI_OWNER_EMAIL/);
+    process.env.AI_OWNER_EMAIL = owner.email;
+
+    const privateBase = await start(t);
+    const { call } = client(privateBase);
+
+    assert.deepEqual(await (await call("/auth/options")).json(), {
+      registration: false,
+      passwordReset: false,
+    });
+
+    for (const route of [
+      "/auth/register",
+      "/auth/reset/request",
+      "/auth/reset",
+    ])
+      assert.equal((await call(route, {})).status, 403);
+
+    assert.equal((await call("/vacancies")).status, 404);
+    assert.equal((await other.call("/auth/me")).status, 401);
+    assert.equal(
+      (await call("/auth/login", { email: other.email, password })).status,
+      401,
+    );
+    assert.equal(
+      (await call("/auth/login", { email: owner.email, password })).status,
+      200,
+    );
+    assert.equal((await call("/applications")).status, 200);
+
+    const resume = await call("/resumes", upload(pdf("private"), "Backend"));
+
+    assert.equal(resume.status, 201);
+
+    const { id } = await resume.json();
+    const row = await pool.query(
+      "SELECT content FROM resume_versions WHERE id=$1",
+      [id],
+    );
+
+    assert.equal(row.rows[0].content.toString(), pdf("private"));
+  },
+);

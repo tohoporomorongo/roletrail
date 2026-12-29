@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { observeHttp } from "@roletrail/telemetry";
+import { personal, validatePersonal } from "./auth/personal.js";
 import {
   Controller,
   Get,
@@ -63,8 +65,11 @@ class HealthController {
 class AppModule {}
 
 export async function createApp() {
+  validatePersonal();
+
   const isolated = process.env.ROLETRAIL_ONLY === "true";
-  const trackerOnly = isolated || process.env.ROLETRAIL_STORAGE_DEMO === "true";
+  const trackerOnly =
+    personal() || isolated || process.env.ROLETRAIL_STORAGE_DEMO === "true";
 
   if (
     isolated &&
@@ -91,6 +96,7 @@ export async function createApp() {
   );
 
   app.disable("x-powered-by");
+  app.use(observeHttp("api"));
 
   if (process.env.TRUSTED_PROXY)
     app.set("trust proxy", process.env.TRUSTED_PROXY);

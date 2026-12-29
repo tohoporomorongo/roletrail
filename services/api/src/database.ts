@@ -11,9 +11,7 @@ export const pool = new Pool({
   allowExitOnIdle: true,
 });
 
-pool.on("error", (error) =>
-  console.error("Idle database connection failed", error.message),
-);
+pool.on("error", () => console.error("Idle database connection failed"));
 
 export async function transaction<T>(
   operation: (client: PoolClient) => Promise<T>,

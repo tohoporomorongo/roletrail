@@ -8,6 +8,8 @@ if (existsSync(env)) {
   const settings = parseEnv(readFileSync(env, "utf8"));
 
   for (const key of [
+    "ACCESS_LOG",
+    "AI_METRICS_PORT",
     "OPENAI_API_KEY",
     "ANTHROPIC_API_KEY",
     "MODEL",

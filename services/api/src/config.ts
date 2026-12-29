@@ -10,6 +10,8 @@ if (existsSync(file)) {
   const settings = parseEnv(readFileSync(file, "utf8"));
 
   for (const key of [
+    "ACCESS_LOG",
+    "API_METRICS_PORT",
     "CAREER_DB_PASSWORD",
     "CAREER_DB_HOST",
     "REDIS_URL",
@@ -31,6 +33,7 @@ if (existsSync(file)) {
     "CLAMD_HOST",
     "CLAMD_PORT",
     "ROLETRAIL_ONLY",
+    "ROLETRAIL_PERSONAL",
     "TRUSTED_PROXY",
     "BILLING_MODE",
     "PADDLE_API_KEY",

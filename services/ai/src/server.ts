@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { observeHttp } from "@roletrail/telemetry";
 import "./config.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { RequestHandler } from "express";
@@ -32,6 +33,7 @@ export async function createAiApp() {
   });
 
   app.disable("x-powered-by");
+  app.use(observeHttp("ai"));
 
   const expected = process.env.AI_SERVICE_TOKEN;
 

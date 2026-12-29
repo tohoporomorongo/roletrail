@@ -1,0 +1,45 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=512MB
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - metrics_history:/prometheus
+    networks: [default, dashboard]
+    logging:
+      driver: local
+      options: { max-size: "5m", max-file: "3" }
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    restart: unless-stopped
+    depends_on: [prometheus]
+    networks: [dashboard]
+    ports:
+      - "127.0.0.1:3031:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${ROLETRAIL_GRAFANA_PASSWORD:?Run personal.sh monitor}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/roletrail/overview.json
+    volumes:
+      - ./infra/monitoring/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/monitoring/dashboards:/var/lib/roletrail:ro
+      - dashboard_data:/var/lib/grafana
+    logging:
+      driver: local
+      options: { max-size: "5m", max-file: "3" }
+
+networks:
+  dashboard:
+volumes:
+  metrics_history:
+  dashboard_data:

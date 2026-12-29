@@ -60,6 +60,7 @@ function setup(signedIn: boolean, hash = "#applications") {
   const state = {
     billing: { mode: "off" } as unknown,
     signedIn,
+    personal: false,
     verified: true,
     items: [] as Record<string, unknown>[],
     connection: null as unknown,
@@ -81,6 +82,12 @@ function setup(signedIn: boolean, hash = "#applications") {
         typeof init.body === "string" ? JSON.parse(init.body) : init.body;
 
       if (init.method === "POST") posts.push({ path, body });
+
+      if (path === "/api/auth/options")
+        return Response.json({
+          registration: !state.personal,
+          passwordReset: !state.personal,
+        });
 
       if (path === "/api/billing") return Response.json(state.billing);
 
@@ -267,14 +274,20 @@ it("returns to sign-in when the session expires", async () => {
   expect(screen.queryByText(user.email)).toBeNull();
 });
 
-it("clears private records on sign out without further requests", async () => {
+it("clears private records on sign out and only loads public login options", async () => {
   const { actor } = setup(true);
 
   await screen.findByText("Track your first application");
   await actor.click(screen.getByText("Sign out"));
   expect(await screen.findByLabelText(/Password/)).toBeTruthy();
   await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(vi.mocked(fetch).mock.calls.at(-1)?.[0]).toBe("/api/auth/logout");
+
+  const paths = vi.mocked(fetch).mock.calls.map(([path]) => path);
+
+  expect(paths.slice(paths.lastIndexOf("/api/auth/logout"))).toEqual([
+    "/api/auth/logout",
+    "/api/auth/options",
+  ]);
   expect(location.hash).toBe("");
 });
 
@@ -645,4 +658,19 @@ it("keeps the link, CV and date when a chat draft is missing a role", async () =
   expect(posts.find((p) => p.path === "/api/applications")?.body).toMatchObject(
     { ...(state.reply as { draft: object }).draft, role: "Platform Engineer" },
   );
+});
+
+it("hides registration and email reset for a personal workspace", async () => {
+  const { state, session } = setup(false);
+
+  state.personal = true;
+  await screen.findByLabelText(/Password/);
+  await vi.waitFor(() =>
+    expect(session.getQueryData(["auth-options"])).toEqual({
+      registration: false,
+      passwordReset: false,
+    }),
+  );
+  expect(screen.queryByText("Create an account")).toBeNull();
+  expect(screen.queryByText("Forgot password?")).toBeNull();
 });

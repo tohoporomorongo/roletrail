@@ -1,3 +1,4 @@
+import { observeInference } from "@roletrail/telemetry";
 import {
   BadGatewayException,
   BadRequestException,
@@ -130,13 +131,15 @@ class IntentsController {
     const key = resolveKey(request.data, personal);
 
     try {
-      const result = await adapters[provider]({
-        key,
-        model,
-        instructions,
-        input: JSON.stringify({ text, today, selected, resumes, attached }),
-        signal: abortable(res, 40000),
-      });
+      const result = await observeInference(provider, () =>
+        adapters[provider]({
+          key,
+          model,
+          instructions,
+          input: JSON.stringify({ text, today, selected, resumes, attached }),
+          signal: abortable(res, 40000),
+        }),
+      );
 
       if (result) return result;
     } catch (error) {
