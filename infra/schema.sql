@@ -17,3 +17,206 @@ ALTER TABLE vacancies
     ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1 CHECK (version > 0);
 
 CREATE INDEX IF NOT EXISTS vacancies_city_id_idx ON vacancies (lower(city), id);
+
+-- Roletrail accounts and private records. Composite foreign keys keep every
+-- reference inside one owner's data.
+CREATE TABLE IF NOT EXISTS users (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    email text NOT NULL UNIQUE CHECK (email = lower(email)),
+    password_hash text NOT NULL,
+    time_zone text NOT NULL,
+    plan text NOT NULL DEFAULT 'test' CHECK (plan IN ('test')),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash bytea PRIMARY KEY,
+    user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);
+
+CREATE TABLE IF NOT EXISTS resumes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    label text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (owner_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS resume_versions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    resume_id uuid NOT NULL,
+    version integer NOT NULL CHECK (version > 0),
+    checksum bytea NOT NULL,
+    content bytea NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (owner_id, id),
+    UNIQUE (resume_id, version),
+    FOREIGN KEY (owner_id, resume_id) REFERENCES resumes (owner_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS applications (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    company text NOT NULL,
+    role text NOT NULL,
+    url text,
+    description text,
+    applied_at timestamptz NOT NULL,
+    resume_version_id uuid,
+    stage text NOT NULL
+        CHECK (stage IN ('Applied', 'HR', 'Technical', 'Final', 'Offer')),
+    outcome text NOT NULL
+        CHECK (outcome IN ('Active', 'Rejected', 'Withdrawn', 'Accepted', 'Declined')),
+    next_action text,
+    version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    UNIQUE (owner_id, id),
+    FOREIGN KEY (owner_id, resume_version_id)
+        REFERENCES resume_versions (owner_id, id)
+);
+
+CREATE INDEX IF NOT EXISTS applications_owner_applied_idx
+    ON applications (owner_id, applied_at DESC, id);
+
+CREATE TABLE IF NOT EXISTS application_events (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    application_id uuid NOT NULL,
+    type text NOT NULL,
+    previous jsonb,
+    next jsonb NOT NULL,
+    source text NOT NULL,
+    occurred_at timestamptz NOT NULL,
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (owner_id, application_id) REFERENCES applications (owner_id, id)
+);
+
+CREATE INDEX IF NOT EXISTS application_events_timeline_idx
+    ON application_events (application_id, occurred_at);
+
+-- Versioned changes, corrections and reapplications.
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS normalized_url text;
+
+CREATE INDEX IF NOT EXISTS applications_owner_url_idx
+    ON applications (owner_id, normalized_url);
+
+-- A corrected event stays in the timeline but no longer counts in reports.
+ALTER TABLE application_events
+    ADD COLUMN IF NOT EXISTS command_id uuid,
+    ADD COLUMN IF NOT EXISTS corrected_event_id uuid
+        REFERENCES application_events ON DELETE CASCADE;
+
+CREATE UNIQUE INDEX IF NOT EXISTS application_events_command_idx
+    ON application_events (owner_id, command_id);
+CREATE UNIQUE INDEX IF NOT EXISTS application_events_corrected_idx
+    ON application_events (corrected_event_id);
+
+-- Settings hold no credentials. Self-hosted keys stay in the AI service environment.
+CREATE TABLE IF NOT EXISTS ai_connections (
+    owner_id uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+    provider text NOT NULL,
+    model text NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- One row per exchange. A retry returns the stored reply instead of a new model call.
+CREATE TABLE IF NOT EXISTS assistant_messages (
+    owner_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    request_id uuid NOT NULL,
+    content text NOT NULL,
+    provider text NOT NULL,
+    reply jsonb,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (owner_id, request_id)
+);
+
+CREATE INDEX IF NOT EXISTS assistant_messages_recent_idx
+    ON assistant_messages (owner_id, created_at DESC);
+
+-- Scheduled and completed interviews. A failed one never closes the application itself.
+CREATE TABLE IF NOT EXISTS interviews (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    application_id uuid NOT NULL,
+    stage text NOT NULL CHECK (stage IN ('HR', 'Technical', 'Final')),
+    scheduled_at timestamptz NOT NULL,
+    result text NOT NULL DEFAULT 'Pending'
+        CHECK (result IN ('Pending', 'Passed', 'Failed', 'Cancelled')),
+    note text,
+    version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    FOREIGN KEY (owner_id, application_id) REFERENCES applications (owner_id, id)
+);
+
+CREATE INDEX IF NOT EXISTS interviews_owner_schedule_idx
+    ON interviews (owner_id, scheduled_at);
+CREATE INDEX IF NOT EXISTS interviews_application_idx
+    ON interviews (application_id, scheduled_at);
+
+-- PDFs live in PostgreSQL or in a private S3 bucket, never in both.
+ALTER TABLE resume_versions ALTER COLUMN content DROP NOT NULL;
+ALTER TABLE resume_versions ADD COLUMN IF NOT EXISTS object_key text UNIQUE;
+ALTER TABLE resume_versions DROP CONSTRAINT IF EXISTS resume_versions_location;
+ALTER TABLE resume_versions ADD CONSTRAINT resume_versions_location
+    CHECK (num_nonnulls(content, object_key) = 1);
+
+-- Objects to delete: unfinished uploads and files of deleted accounts.
+CREATE TABLE IF NOT EXISTS stale_objects (
+    object_key text PRIMARY KEY,
+    delete_after timestamptz NOT NULL
+);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS verified_at timestamptz;
+
+-- One active code per purpose. Only digests are stored.
+CREATE TABLE IF NOT EXISTS email_codes (
+    user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    purpose text NOT NULL CHECK (purpose IN ('verify', 'reset')),
+    code_hash bytea NOT NULL,
+    attempts integer NOT NULL DEFAULT 0,
+    sent_at timestamptz NOT NULL DEFAULT now(),
+    expires_at timestamptz NOT NULL,
+    PRIMARY KEY (user_id, purpose)
+);
+
+-- A personal provider key, encrypted by the API. NULL means the server's own key.
+ALTER TABLE ai_connections
+    ADD COLUMN IF NOT EXISTS key_cipher bytea,
+    ADD COLUMN IF NOT EXISTS key_hint text;
+
+-- Sandbox only. Bind a purchase to its authenticated creator, never to checkout email.
+CREATE TABLE IF NOT EXISTS sandbox_checkouts (
+    transaction_id text PRIMARY KEY,
+    owner_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    price_id text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sandbox_checkouts_owner_idx
+    ON sandbox_checkouts (owner_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS sandbox_subscriptions (
+    subscription_id text PRIMARY KEY,
+    transaction_id text NOT NULL UNIQUE REFERENCES sandbox_checkouts ON DELETE CASCADE,
+    interval_name text NOT NULL CHECK (interval_name IN ('week','month','year')),
+    status text NOT NULL,
+    paid_until timestamptz,
+    cancelling boolean NOT NULL,
+    updated_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sandbox_billing_events (
+    event_id text PRIMARY KEY,
+    subscription_id text NOT NULL REFERENCES sandbox_subscriptions ON DELETE CASCADE,
+    occurred_at timestamptz NOT NULL
+);
+
+-- Archive a CV family without changing previously submitted versions.
+ALTER TABLE resumes ADD COLUMN IF NOT EXISTS archived boolean NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS applications_owner_resume_idx
+  ON applications (owner_id, resume_version_id) WHERE resume_version_id IS NOT NULL;
+
+ALTER TABLE sandbox_checkouts ADD COLUMN IF NOT EXISTS check_after timestamptz
+    NOT NULL DEFAULT (now() + interval '10 minutes');
+CREATE INDEX IF NOT EXISTS sandbox_checkouts_due_idx ON sandbox_checkouts (check_after);

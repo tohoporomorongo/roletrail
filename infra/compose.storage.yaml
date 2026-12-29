@@ -1,0 +1,24 @@
+services:
+  storage:
+    image: chrislusf/seaweedfs:4.59
+    entrypoint: ["weed"]
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0"]
+    env_file: .env.storage
+    environment:
+      S3_BUCKET: roletrail-local
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - storage_data:/data
+    networks: [storage_local]
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+
+networks:
+  storage_local:
+
+volumes:
+  storage_data:

@@ -208,7 +208,9 @@ export function Workspace() {
             );
           })}
         </Tabs>
-        <span className="demo">Interactive demo</span>
+        <a className="demo" href="./">
+          Exit demo
+        </a>
         {narrow ? (
           <Button
             className="launch"

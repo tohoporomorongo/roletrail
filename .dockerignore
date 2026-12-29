@@ -17,6 +17,9 @@
 !web/
 !web/package.json
 !web/index.html
+!web/roletrail/
+!web/roletrail/index.html
+!web/roletrail/main.ts
 !web/src/**/*.css
 !web/tsconfig.json
 !web/vite.config.ts

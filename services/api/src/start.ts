@@ -1,7 +1,13 @@
 import { HOST, PORT } from "./config.js";
 import { pool } from "./database.js";
 import { closeRedis } from "./redis.js";
+import { objectStorageEnabled, sweepInBackground } from "./storage/objects.js";
 import { createApp } from "./server.js";
+
+if (objectStorageEnabled()) {
+  sweepInBackground();
+  setInterval(sweepInBackground, 60 * 60 * 1000).unref();
+}
 
 const app = await createApp();
 

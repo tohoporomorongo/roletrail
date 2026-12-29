@@ -12,10 +12,11 @@ kind load docker-image career-assistant-api:local career-assistant-ai:local --na
 
 # Pass only the required settings through stdin, never through CLI arguments.
 node --env-file=.env --input-type=module <<'JS' | kube apply --server-side -f -
-const { CAREER_DB_PASSWORD, OPENAI_API_KEY, MODEL } = process.env;
-if (!CAREER_DB_PASSWORD || !OPENAI_API_KEY) {
-  throw new Error("Set CAREER_DB_PASSWORD and OPENAI_API_KEY in .env");
+const env = process.env;
+for (const name of ["CAREER_DB_PASSWORD", "OPENAI_API_KEY", "AI_SERVICE_TOKEN"]) {
+  if (!env[name]) throw new Error("Set " + name + " in .env");
 }
+const pick = (...names) => Object.fromEntries(names.map((name) => [name, env[name]]));
 function secret(name, values) {
   const data = {};
   for (const [key, value] of Object.entries(values)) {
@@ -26,8 +27,12 @@ function secret(name, values) {
 console.log(JSON.stringify({
   apiVersion: "v1", kind: "List",
   items: [
-    secret("database", { password: CAREER_DB_PASSWORD }),
-    secret("openai", { OPENAI_API_KEY, MODEL }),
+    secret("database", { password: env.CAREER_DB_PASSWORD }),
+    secret("openai", pick("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "MODEL", "AI_SERVICE_TOKEN")),
+    secret("api-settings", pick(
+      "AI_SERVICE_TOKEN", "AI_KEYS_SECRET", "AI_USER_KEY_PROVIDERS", "AI_OWNER_EMAIL", "COOKIE_SECURE", "SMTP_URL", "MAIL_FROM",
+      "S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY",
+    )),
   ],
 }));
 JS

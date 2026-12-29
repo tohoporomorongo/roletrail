@@ -1,8 +1,16 @@
 import "@fontsource-variable/inter";
+import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { createTheme, ThemeProvider, CssBaseline } from "@mui/material";
-import { Workspace } from "./Workspace";
+import { createClient, Tracker } from "./tracker/Tracker";
 import "./styles.css";
+import "./tracker/tracker.css";
+
+// Sample data stays in the demo and never reaches a real account.
+const Demo = lazy(() =>
+  import("./Workspace").then((m) => ({ default: m.Workspace })),
+);
+const demo = new URLSearchParams(location.search).has("demo");
 
 const theme = createTheme({
   palette: {
@@ -64,6 +72,12 @@ const theme = createTheme({
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider theme={theme}>
     <CssBaseline />
-    <Workspace />
+    {demo ? (
+      <Suspense fallback={null}>
+        <Demo />
+      </Suspense>
+    ) : (
+      <Tracker client={createClient()} />
+    )}
   </ThemeProvider>,
 );

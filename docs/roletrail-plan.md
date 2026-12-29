@@ -2,9 +2,9 @@
 
 **Promise** — Tell the assistant what happened. See the timeline, CV and next step for every application.
 
-[Interactive concept](http://127.0.0.1:4317/) · [Visual reference](https://demo.nellavio.com/analytics)
+[Interactive concept](http://127.0.0.1:4317/?demo) · [Visual reference](https://demo.nellavio.com/analytics)
 
-Run `npm run dev:roletrail` from the repository root. Build the standalone preview with `npm run build:roletrail`. The [React and Material UI concept](../web/src/roletrail) uses illustrative English data, a scripted chat and in-memory updates. It explores layout and interaction only. For dictation, the browser may send audio to its recognition service. Roletrail only receives the text and never stores audio. The demo does not read links, store files, authenticate, bill or call a model. The working name needs domain and trademark checks.
+Run `npm run dev:roletrail` from the repository root. Build the standalone preview with `npm run build:roletrail`. The [React and Material UI concept](../web/src/roletrail) has a `?demo` mode with illustrative English data, a scripted chat and in-memory updates. The demo explores layout and interaction only. For dictation, the browser may send audio to its recognition service. Roletrail only receives the text and never stores audio. The demo does not read links, store files, authenticate, bill or call a model. The working name needs domain and trademark checks.
 
 The [original static mockup](./roletrail.html) is retained for comparison. Use the React preview for current interactions.
 
@@ -36,7 +36,7 @@ Keep the React shell and chat mounted across authenticated routes. Use React Rou
 
 ## Settings and user-funded AI
 
-[Open the interactive settings concept](http://127.0.0.1:4317/#settings). It accepts synthetic credentials only. Reset or refresh clears all demo state.
+[Open the interactive settings concept](http://127.0.0.1:4317/?demo#settings). It accepts synthetic credentials only. Reset or refresh clears all demo state.
 
 **Commercial rule.** Weekly, monthly and yearly plans pay for Roletrail features. Model usage is billed to the connected provider account. AI is optional. No platform key, shared client, implicit provider switch or automatic paid fallback is allowed for any user operation, including retries, tool loops, CV comparison and voice. Manual tracking and SQL analytics remain available without a connection.
 
@@ -103,6 +103,17 @@ Example — selected application Kite Labs, version 4. “I failed the technical
 - **CV comparison** shows applications, responses, interviews and offers per submitted version with sample sizes. Avoid causal claims from low-volume comparisons. PostgreSQL computes metrics. AI can summarize validated aggregates.
 
 ## Delivery order and acceptance
+
+**Status, 29 December 2026.**
+
+- Step 1 is done: accounts, sessions, PDF resumes, manual applications.
+- Step 2 is done for self-hosted use: versioned changes, Undo, repeated links, provider adapters, settings and the text assistant. Users connect their own Anthropic key, stored encrypted. OpenAI keys from users stay disabled because its Services Agreement forbids transferring keys to third parties. Server keys work only for the account in `AI_OWNER_EMAIL`. Before launch, confirm the setup with both providers and look into Anthropic's linked billing beta, which needs no key. Replies are plain JSON, not SSE. PDFs can be attached in chat, and a shared token authenticates the API to the AI service. Still open: live checks with real provider keys.
+- Step 3 is done: the overview, filters, resume comparison, interview schedule and pass rates read real data. Counts link to the rows behind them.
+- Step 4 has browser dictation, cancellation and editable drafts. Simulated speech tests cover permission denial, closing the sheet, late transcripts and corrections. Check real microphones on target browsers before launch.
+- Step 5: email confirmation, password reset, S3-compatible storage, data export and account deletion are done. Email and storage need production credentials. The [subscription sandbox](roletrail-billing.md) has local tests with a simulated Paddle API. Dedicated mode isolates legacy routes and limits registration. PDF scanning has a simulated clamd test. A synthetic PostgreSQL dump and restore drill passes. On-demand and scheduled reconciliation are covered locally. Real sandbox verification, production billing, real scanner checks and production backup rehearsals remain.
+
+Sessions are in PostgreSQL because the existing Redis evicts keys and keeps nothing after a restart.
+
 
 1. **Vertical slice** — register two test accounts, upload a PDF, create an application manually and reload it. Ensure account B cannot access A’s rows, events or file previews. Use a test entitlement.
 2. **Settings and text assistant** — implement user-funded connections and provider adapters before enabling AI. Support a link plus CV, clarification, stage updates and Undo. Test duplicate delivery, ambiguous employers, stale writes and unavailable AI.

@@ -41,29 +41,193 @@ function Sparkline({ values }: { values: number[] }) {
   );
 }
 
+export function StatTiles({
+  tiles,
+}: {
+  tiles: {
+    label: string;
+    value: number;
+    trend?: number[];
+    onSelect: () => void;
+  }[];
+}) {
+  return (
+    <div className="stats">
+      {tiles.map(({ label, value, trend, onSelect }, i) => {
+        const Icon = icons[i];
+
+        return (
+          <ButtonBase
+            key={label}
+            className="stat panel"
+            style={style(colors[i])}
+            onClick={onSelect}
+          >
+            <span className="row">
+              <i>
+                <Icon size={16} />
+              </i>
+              {label}
+            </span>
+            <strong key={value}>{value}</strong>
+            {trend && <Sparkline values={trend} />}
+          </ButtonBase>
+        );
+      })}
+    </div>
+  );
+}
+
+export type Bar = { label: string; count: number; hint?: string };
+
+export function Bars({
+  metric = "application",
+  caption,
+  bars,
+  onSelect,
+}: {
+  caption: React.ReactNode;
+  metric?: "application" | "rejection";
+  bars: Bar[];
+  onSelect: (index: number) => void;
+}) {
+  const amount = (n: number) => n + " " + metric + (n === 1 ? "" : "s");
+  const step = Math.max(
+    1,
+    Math.ceil(Math.max(...bars.map((b) => b.count)) / 4),
+  );
+
+  return (
+    <article className="panel activity" data-metric={metric}>
+      <div className="row between">
+        <h2>Application activity</h2>
+        {typeof caption === "string" ? <small>{caption}</small> : caption}
+      </div>
+      <div className="plot" key={metric + bars.length}>
+        {[4, 3, 2, 1, 0].map((i) => (
+          <span className="gridline" key={i} style={{ bottom: i * 25 + "%" }}>
+            <span>{i * step}</span>
+          </span>
+        ))}
+        {bars.map(({ label, count, hint }, i) => (
+          <Tooltip
+            key={i}
+            title={amount(count) + " · " + (hint ?? label)}
+            placement="top"
+          >
+            <button
+              aria-label={label + ", " + amount(count)}
+              className="bar"
+              onClick={() => onSelect(i)}
+            >
+              <span
+                className="column"
+                style={{
+                  height: (count * 25) / step + "%",
+                  animationDelay: 70 * i + "ms",
+                }}
+              >
+                <b>{count}</b>
+              </span>
+              <small>{label}</small>
+            </button>
+          </Tooltip>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+export type Segment = {
+  label: string;
+  count: number;
+  color: string;
+  onSelect?: () => void;
+};
+
+export function Ring({ segments }: { segments: Segment[] }) {
+  const total = segments.reduce((sum, s) => sum + s.count, 0);
+  const sizes = segments.map((s) => (s.count * 100) / Math.max(1, total));
+
+  return (
+    <article className="panel breakdown">
+      <h2>Rejections by stage</h2>
+      <div className="split">
+        <div className="ring">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle
+              cx="60"
+              cy="60"
+              r="51"
+              fill="none"
+              stroke="#31373b"
+              strokeWidth="12"
+            />
+            {segments.map(({ label, color }, i) => (
+              <circle
+                key={label}
+                pathLength="100"
+                cx="60"
+                cy="60"
+                r="51"
+                fill="none"
+                stroke={color}
+                strokeWidth="12"
+                strokeDasharray={Math.max(sizes[i] - 1, 0) + " 100"}
+                strokeDashoffset={
+                  -sizes.slice(0, i).reduce((sum, size) => sum + size, 0)
+                }
+              />
+            ))}
+          </svg>
+          <div>
+            <strong>{total}</strong>
+            <small>Rejected</small>
+          </div>
+        </div>
+        <div className="legend">
+          {segments.map(({ label, count, color, onSelect }) => {
+            const content = (
+              <>
+                <i style={{ background: color }} />
+                {label}
+                <b>{count}</b>
+              </>
+            );
+
+            return onSelect ? (
+              <button key={label} className="row plain" onClick={onSelect}>
+                {content}
+              </button>
+            ) : (
+              <div key={label} className="row">
+                {content}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </article>
+  );
+}
+
 type Props = { jobs: Job[]; period: number };
+
+const week = (job: Job) => Math.floor((job.day - 1) / 7);
 
 export function Stats({
   jobs,
   period,
   select,
-}: {
-  jobs: Job[];
-  period: number;
-  select: (metric: Metric) => void;
-}) {
+}: { select: (metric: Metric) => void } & Props) {
   return (
-    <div className="stats">
-      {metrics.map((metric, i) => {
-        const Icon = icons[i];
+    <StatTiles
+      tiles={metrics.map((metric, i) => {
         const match = jobs.filter((job) => !i || metric === outcome(job));
         const trend =
           period === 1
-            ? Array.from(
-                { length: 5 },
-                (_, index) =>
-                  match.filter((j) => Math.floor((j.day - 1) / 7) === index)
-                    .length,
+            ? [0, 1, 2, 3, 4].map(
+                (index) => match.filter((j) => week(j) === index).length,
               )
             : months
                 .map(
@@ -71,25 +235,14 @@ export function Stats({
                 )
                 .slice(-period);
 
-        return (
-          <ButtonBase
-            key={metric}
-            className="stat panel"
-            style={style(colors[i])}
-            onClick={() => select(metric)}
-          >
-            <span className="row">
-              <i>
-                <Icon size={16} />
-              </i>
-              {metric}
-            </span>
-            <strong key={match.length}>{match.length}</strong>
-            <Sparkline values={trend} />
-          </ButtonBase>
-        );
+        return {
+          label: metric,
+          value: match.length,
+          trend,
+          onSelect: () => select(metric),
+        };
       })}
-    </div>
+    />
   );
 }
 
@@ -102,126 +255,31 @@ export function Charts({
   const labels = weekly
     ? ["1–7", "8–14", "15–21", "22–28", "29–31"]
     : months.slice(-period);
-  const counts = labels.map(
-    (_, i) =>
-      jobs.filter((j) =>
-        weekly ? Math.floor((j.day - 1) / 7) === i : j.month === 6 - period + i,
-      ).length,
-  );
-  const step = Math.max(1, Math.ceil(Math.max(...counts) / 4));
-  const rejected = jobs.filter((job) => job.lost);
-  let offset = 0;
-  const segments = ["Technical", "HR", "Applied"].map((stage, i) => {
-    const count = rejected.filter((j) => j.stage === stage).length;
-    const size = (count * 100) / Math.max(1, rejected.length);
-    const segment = {
-      label: ["Technical", "HR interview", "Before HR"][i],
-      color: ["#a893f6", "#76b3ff", "#f5b67d"][i],
-      size,
-      offset,
-      count,
-    };
-
-    offset += size;
-
-    return segment;
-  });
+  const lost = jobs.filter((job) => job.lost);
 
   return (
     <div className="charts">
-      <article className="panel activity">
-        <div className="row between">
-          <h2>Application activity</h2>
-          <small>{weekly ? "December · By week" : "By month"}</small>
-        </div>
-        <div className="plot" key={period}>
-          {[4, 3, 2, 1, 0].map((i) => (
-            <span className="gridline" key={i} style={{ bottom: i * 25 + "%" }}>
-              <span>{i * step}</span>
-            </span>
-          ))}
-          {counts.map((v, i) => (
-            <Tooltip
-              key={i}
-              title={
-                v +
-                (v === 1 ? " application · " : " applications · ") +
-                (weekly ? "Dec " : "") +
-                labels[i]
-              }
-              placement="top"
-            >
-              <button
-                aria-label={
-                  labels[i] +
-                  ", " +
-                  v +
-                  (v === 1 ? " application" : " applications")
-                }
-                className="bar"
-                onClick={() =>
-                  onSelect(weekly ? 5 : 6 - period + i, weekly ? i : undefined)
-                }
-              >
-                <span
-                  className="column"
-                  style={{
-                    height: (v * 25) / step + "%",
-                    animationDelay: 70 * i + "ms",
-                  }}
-                >
-                  <b>{v}</b>
-                </span>
-                <small>{labels[i]}</small>
-              </button>
-            </Tooltip>
-          ))}
-        </div>
-      </article>
-      <article className="panel breakdown">
-        <h2>Rejections by stage</h2>
-        <div className="split">
-          <div className="ring">
-            <svg viewBox="0 0 120 120" key={period} aria-hidden="true">
-              <circle
-                cx="60"
-                cy="60"
-                r="51"
-                fill="none"
-                stroke="#31373b"
-                strokeWidth="12"
-              />
-              {segments.map(({ label, color, size, offset }) => (
-                <circle
-                  key={label}
-                  pathLength="100"
-                  cx="60"
-                  cy="60"
-                  r="51"
-                  fill="none"
-                  stroke={color}
-                  strokeWidth="12"
-                  strokeDasharray={Math.max(size - 1, 0) + " 100"}
-                  strokeDashoffset={-offset}
-                />
-              ))}
-            </svg>
-            <div>
-              <strong>{rejected.length}</strong>
-              <small>Rejected</small>
-            </div>
-          </div>
-          <div className="legend">
-            {segments.map(({ label, count, color }) => (
-              <div key={label} className="row">
-                <i style={{ background: color }} />
-                {label}
-                <b>{count}</b>
-              </div>
-            ))}
-          </div>
-        </div>
-      </article>
+      <Bars
+        caption={weekly ? "December · By week" : "By month"}
+        bars={labels.map((label, i) => ({
+          label,
+          hint: weekly ? "Dec " + label : label,
+          count: jobs.filter((j) =>
+            weekly ? week(j) === i : j.month === 6 - period + i,
+          ).length,
+        }))}
+        onSelect={(i) =>
+          onSelect(weekly ? 5 : 6 - period + i, weekly ? i : undefined)
+        }
+      />
+      <Ring
+        key={period}
+        segments={["Technical", "HR", "Applied"].map((stage, i) => ({
+          label: ["Technical", "HR interview", "Before HR"][i],
+          color: ["#a893f6", "#76b3ff", "#f5b67d"][i],
+          count: lost.filter((j) => j.stage === stage).length,
+        }))}
+      />
     </div>
   );
 }

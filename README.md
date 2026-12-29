@@ -30,7 +30,7 @@ For custom local ports, set `PORT` and `API_URL` together for the API, or `AI_PO
 
 ## Docker Compose
 
-After initializing the database, run
+Set `AI_SERVICE_TOKEN` in .env, for example with `openssl rand -hex 32`. After initializing the database, run
 
 ```sh
 docker compose up -d --build --wait
@@ -61,9 +61,19 @@ The API forwards only `POST /api/chat` and `POST /api/vacancies/analyze` to the 
 | [shared](web/src/shared) | Browser HTTP client and resource loading hook |
 | [services/api/src/server.ts](services/api/src/server.ts) | NestJS modules, health checks, static assets and HTTP errors |
 | [vacancies](services/api/src/vacancies) | Controllers, PostgreSQL queries, optimistic locking, Redis and job cards |
+| [auth](services/api/src/auth) | Roletrail accounts, password hashing, sessions and same-origin checks |
+| [resumes](services/api/src/resumes) | Private PDF versions of each account |
+| [applications](services/api/src/applications) | Private applications, versioned commands, history and undo |
+| [interviews](services/api/src/interviews) | Interview schedule and results |
+| [storage](services/api/src/storage) | PDF files in S3, cleanup and migration |
+| [mail](services/api/src/mail) | SMTP delivery |
+| [account](services/api/src/account) | Data export and account deletion |
+| [analytics](services/api/src/analytics) | Roletrail reports computed in PostgreSQL |
+| [ai](services/api/src/ai) | Roletrail assistant, provider settings and command execution |
 | [resume](services/api/src/resume) | Read the shared Markdown resume |
 | [assistant](services/api/src/assistant) | HTTP client and streaming gateway to AI |
 | [chat](services/ai/src/chat) | Responses API, tool loop, vacancy search and SSE |
+| [intents](services/ai/src/intents) | OpenAI and Anthropic adapters that turn a message into one structured command |
 | [analysis](services/ai/src/analysis) | Resume comparison and structured output |
 | [shared providers](services/ai/src/shared) | OpenAI client and catalog HTTP adapter |
 | [infra](infra) | Database schema and local Kubernetes manifests |
@@ -175,6 +185,97 @@ docker compose exec redis redis-cli TTL career:vacancy:1
 
 Use `TEST_POSTGRES=1 TEST_REDIS=1 npm test` to check cache hits and invalidation during CRUD.
 
+## Roletrail
+
+Roletrail tracks job applications, resume versions and progress. See the [roadmap](docs/roletrail-plan.md). With Docker running, start everything with one command:
+
+```sh
+npm run roletrail
+```
+
+It installs packages, adds missing internal secrets to .env, starts PostgreSQL and Redis, updates the tables, then runs the API, the AI service and the UI. Open [Roletrail](http://127.0.0.1:4317) and create an account. The [demo](http://127.0.0.1:4317/?demo) uses sample data only. After `npm run build` the API also serves the UI at [/roletrail/](http://127.0.0.1:3000/roletrail/).
+
+Safari ignores `Secure` cookies on local HTTP. Set `COOKIE_SECURE=false` in the root .env there.
+
+In Overview switch the activity chart between applications by submission date and rejections by event date. Selecting a month opens matching records in the account time zone. Undo removes corrected rejections from the chart and its linked list.
+
+### Subscription sandbox
+
+Local development runs with billing off. The optional [Paddle sandbox](docs/roletrail-billing.md) adds three billing intervals, server-enforced access, an assistant quota and a customer portal in Settings. Only test payments are supported.
+
+### Assistant
+
+The assistant turns messages such as “Failed the technical interview at Kite Labs yesterday” into the same commands as the forms. Each user connects their own provider key under Settings and pays the provider directly. Without a key everything still works manually.
+
+- The API checks a key by reading model metadata, which is free and sends no user content. It then stores the key encrypted with `AI_KEYS_SECRET` (AES-256-GCM, bound to the account and provider). Settings show only the last four characters.
+- `AI_USER_KEY_PROVIDERS` lists the providers that accept users' keys. The default is Anthropic. [OpenAI's Services Agreement](https://openai.com/policies/services-agreement/) forbids transferring API keys to third parties, so get its approval before adding OpenAI on a public server.
+- Optionally, `AI_OWNER_EMAIL` lets the person who runs the server use `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` from .env in their own account. Nobody else can spend these keys.
+
+When the assistant lacks a role or company, **Complete application** opens a prefilled form. The assistant matches a pasted job link against the original user's own applications without fetching the site. If several applications share that link it asks you to choose. Change a stored URL in Edit.
+
+Attach a PDF in the chat to save it as a resume and link it to the application you describe. The provider receives the message, the selected application (company, role, stage and outcome) and resume names. It never receives PDFs, other applications or earlier messages. There is no fallback to another provider or model. Prompts are in [intent.md](services/ai/prompts/intent.md).
+
+### API
+
+| Method | Path | Result |
+| --- | --- | --- |
+| POST | /api/auth/register, /login, /logout | Account and session. Ten failed sign-ins pause an email for 15 minutes |
+| GET | /api/auth/me | Current account |
+| POST | /api/auth/verify, /verify/resend | Confirm the email with a code or request another one |
+| POST | /api/auth/reset/request, /reset | Email a code, then set a new password. The first answer never reveals whether an account exists |
+| GET, POST | /api/resumes | List or upload a PDF as multipart fields `label` and `file` |
+| PATCH | /api/resumes/{id} | Set `archived` to true or false. Existing application links and immutable PDF previews remain available |
+| POST | /api/resumes/{id}/versions | Next version. Earlier versions never change |
+| GET | /api/resumes/{id}/versions/{version}/preview | The exact PDF |
+| GET | /api/applications | Filters include `search`, `stage`, `outcome`, `resumeVersionId`, `from`, `to`, `rejectedIn` (YYYY-MM), `limit` and `offset` |
+| POST | /api/applications | 201, or 409 with `existingId` for a repeated link. Send `allowDuplicate` to reapply |
+| GET, PATCH | /api/applications/{id} | Read or change. PATCH takes `version`, `changes`, optional `occurredAt` and `commandId` |
+| GET | /api/applications/{id}/events | Timeline |
+| POST | /api/applications/{id}/events/{eventId}/undo | Restores the previous values with a compensating event |
+| GET, POST | /api/applications/{id}/interviews | List or schedule. Takes `stage`, `scheduledAt` and `note` |
+| PUT, DELETE | /api/interviews/{id} | Reschedule, record a result or remove. PUT takes `version` |
+| GET | /api/interviews/upcoming | Next pending interviews of active applications |
+| PATCH | /api/me | Save a named time zone for reports, chat and interviews |
+| GET | /api/me/export | Account records in JSON with authenticated PDF links |
+| GET | /api/me/export.zip | Portable ZIP with roletrail.json and every PDF version, including archived ones |
+| DELETE | /api/me | Deletes the account and all its data. Takes `password` |
+| GET | /api/analytics?months=3, 6 or 12 | Cohort, monthly activity, interview pass rates and resume comparison |
+| GET | /api/ai/models | Models for this account |
+| GET, PUT, DELETE | /api/me/ai-connection | Selected provider, model and optional `key`. Reads return only `keyHint` |
+| GET, POST | /api/assistant/messages | History, or run one message |
+
+Every query filters by the account from the session. Records of another account return 404. A stale `version` returns 409. Repeating a `commandId` or assistant `requestId` returns the first result without a second change or model call. Undo refuses to overwrite a newer change of the same field, and undone events no longer count in reports.
+
+Sessions last 30 days in PostgreSQL, which stores only token digests.
+
+Use **Download ZIP with PDFs** before deleting an account. The JSON-only download contains links that require a live session. ZIP streams one checked PDF at a time and uses relative paths based on version IDs. It uses ZIP32, so keep archives below 4 GiB and 65,534 PDFs. Keep downloaded data private.
+
+### Try email locally
+
+With Docker running, dependencies installed and the local database password in `.env`, run `npm run roletrail:mail`. Open [the email demo](http://127.0.0.1:3010/roletrail/) and [the Mailpit inbox](http://127.0.0.1:8025/) in separate tabs. Register with a made-up address such as `alex@example.test`. Copy the eight-digit code from Mailpit, confirm, sign out and try **Forgot password?**. After one minute you can request another code. Only the newest code works.
+
+This command runs the built UI with a separate local API, a dedicated PostgreSQL schema (`roletrail_mail_demo`), a distinct cookie and Redis database 14. Demo accounts persist across restarts. AI, billing and external storage are disabled. The [Mailpit container](https://mailpit.axllent.org/docs/install/docker/) listens locally on ports 1025 and 8025. Anyone with local inbox access can see the test codes. Use only disposable credentials. Never route normal account mail to this inbox or expose it on the network.
+
+Stop the demo with Ctrl+C, then run `docker compose stop mailpit`. The usual app on port 4317 keeps its own accounts and SMTP configuration.
+
+### Try S3 storage locally
+
+Run `npm run roletrail:storage` with the same prerequisites as the email demo. Open [the storage demo](http://127.0.0.1:3020/roletrail/), register a disposable account and get the code from [Mailpit](http://127.0.0.1:8025/). Under Resumes, upload a synthetic PDF and open the preview. This local demo has no antivirus scanner. Do not upload sensitive files or expose these ports.
+
+The [SeaweedFS](https://github.com/seaweedfs/seaweedfs) S3 endpoint on 127.0.0.1:8333 uses a persistent Docker volume and the private bucket `roletrail-local`. Credentials are generated once in the ignored file `.env.storage`. Keep them local. The API uses a separate cookie, Redis database 13 and PostgreSQL schema `roletrail_storage_demo`. The regular app and the email demo keep their own data. To stop only storage after Ctrl+C, run `docker compose -f compose.yaml -f infra/compose.storage.yaml stop storage`.
+
+For an external bucket, back up the database and verify bucket access first. The migration reads each upload back and compares the bytes before removing its database copy. An error leaves the current original intact. Previously transferred versions still require access to the same bucket. Never point an existing workspace at an empty replacement bucket.
+
+### Email, files and service access
+
+All settings go in the root .env. See [.env.example](.env.example).
+
+For an external mail provider, use its authenticated SMTP URL and a verified sender address in `MAIL_FROM`. Run `npm run mail:check` to test connectivity and authentication without sending mail. Restart the API and confirm delivery to a controlled mailbox before enabling public registration. A successful connection alone does not establish sender approval or inbox delivery.
+
+- **Email.** Set `SMTP_URL` and `MAIL_FROM` to require email confirmation and enable password reset. Codes have 8 digits, work for 15 minutes and allow five guesses. A reset ends every session. Existing accounts confirm their email at the next visit. Without `SMTP_URL` accounts work unconfirmed, so do not expose registration publicly.
+- **Files.** PDFs are limited to 5 MB. They stay in PostgreSQL unless the `S3_` variables point to a private S3-compatible bucket. Then run `npm run storage:migrate` once to move existing files. Back up the bucket together with the database. The API checks every file against its checksum, and an hourly cleanup removes unfinished uploads and files of deleted accounts.
+- **AI service.** `AI_SERVICE_TOKEN` authenticates the API to the AI service. It is optional on localhost. The AI service refuses to start without it in Docker or Kubernetes.
+
 ## Vacancy search
 
 `GET /api/vacancies` combines optional query parameters with AND and returns cards ordered by id. Without filters it returns the entire catalog.
@@ -202,4 +303,18 @@ To test optimistic locking, fetch a full vacancy by id, remove id from the body 
 | PUT | /api/vacancies/{id} | 200 with the replacement |
 | DELETE | /api/vacancies/{id} | 204 with no body |
 
-Run `TEST_POSTGRES=1 npm test` against the local development database to include the integration test. It creates a temporary posting, updates it and deletes it. The identity sequence advances.
+Run `TEST_POSTGRES=1 npm test` against the local development database to include the integration test. It creates a temporary posting, updates it and deletes it in a separate test schema.
+
+### Dedicated Roletrail deployment
+
+For a test installation set `ROLETRAIL_ONLY=true` on the API. The root redirects to the built Roletrail UI. Legacy chat, public vacancies, the shared resume, resume analysis and the original static UI are omitted. Use HTTPS, secure cookies, SMTP, a unique AI_SERVICE_TOKEN, PostgreSQL and Redis. The server refuses to start in this mode without SMTP, a service token or secure cookies. This mode is independent of billing.
+
+In dedicated mode, Redis budgets per source address over 15 minutes are five registration attempts, ten password reset requests and forty login attempts. Redis failure blocks those operations. For a reverse proxy that overwrites X-Forwarded-For, set TRUSTED_PROXY only to the proxy IP or CIDR. Otherwise leave it empty. Check client address handling on your actual network.
+
+Set CLAMD_HOST and optionally CLAMD_PORT (3310 by default) on a private network to scan new PDFs before storage using the [ClamAV INSTREAM protocol](https://docs.clamav.net/manual/Usage/ClamdProtocol.html). Allow at least 5 MiB per stream and maintain the scanner and signatures separately. Dedicated deployments reject uploads without a working scanner. Development without CLAMD_HOST skips scanning. Existing PDFs are not rescanned.
+
+### Database checks
+
+The API test runner creates a randomly named PostgreSQL schema per integration run, seeds it and drops only that schema on exit. The test role needs CREATE on its test database. Use npm test so the runner sets an isolated search path and vacancy cache prefix. The S3 test checks the schema before trying cleanup.
+
+Run `bash infra/restore-check.sh` with Docker and the local postgres:16-alpine image. The check uses a network-isolated disposable container, in-memory storage and synthetic rows. It dumps and restores a separate database, then verifies linked records and a PDF checksum. Production recovery still requires scheduled encrypted backups, the matching object store, a securely preserved AI_KEYS_SECRET and rehearsals with those backups.

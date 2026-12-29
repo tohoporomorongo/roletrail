@@ -16,6 +16,7 @@ ENV NODE_ENV=production API_HOST=0.0.0.0
 RUN npm ci --omit=dev --workspace services/api --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/services/api/dist services/api/dist
 COPY --from=build /app/web/dist web/dist
+COPY --from=build /app/web/roletrail/dist web/roletrail/dist
 USER node
 EXPOSE 3000
 CMD ["node", "services/api/dist/start.js"]

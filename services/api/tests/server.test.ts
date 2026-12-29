@@ -269,6 +269,12 @@ test("Nest serves the UI and rejects invalid writes before querying PostgreSQL",
   assert.equal((await fetch(base + asset)).status, 200);
   assert.equal((await fetch(base + "/.env")).status, 404);
 
+  const roletrail = await (await fetch(base + "/roletrail/")).text();
+  const script = roletrail.match(/src="(\/roletrail\/assets\/[^"]+\.js)"/)?.[1];
+
+  assert.ok(script);
+  assert.equal((await fetch(base + script)).status, 200);
+
   const url = base + "/api/vacancies";
 
   assert.equal((await fetch(url + "/abc")).status, 404);

@@ -1,4 +1,14 @@
 services:
+  mailpit:
+    profiles: [mail]
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    environment:
+      MP_MAX_MESSAGES: "50"
+      MP_MAX_AGE: "1h"
+
   api:
     image: career-assistant-api:local
     build:
@@ -14,6 +24,30 @@ services:
       REDIS_URL: redis://redis:6379
       CAREER_DB_PASSWORD: ${CAREER_DB_PASSWORD:?Set CAREER_DB_PASSWORD in .env}
       AI_URL: http://ai:8000
+      AI_OWNER_EMAIL: ${AI_OWNER_EMAIL:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      CLAMD_HOST: ${CLAMD_HOST:-}
+      CLAMD_PORT: ${CLAMD_PORT:-3310}
+      ROLETRAIL_ONLY: ${ROLETRAIL_ONLY:-false}
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-}
+      BILLING_MODE: ${BILLING_MODE:-off}
+      PADDLE_API_KEY: ${PADDLE_API_KEY:-}
+      PADDLE_CLIENT_TOKEN: ${PADDLE_CLIENT_TOKEN:-}
+      PADDLE_WEBHOOK_SECRET: ${PADDLE_WEBHOOK_SECRET:-}
+      PADDLE_PORTAL_URL: ${PADDLE_PORTAL_URL:-}
+      PADDLE_WEEK: ${PADDLE_WEEK:-}
+      PADDLE_MONTH: ${PADDLE_MONTH:-}
+      PADDLE_YEAR: ${PADDLE_YEAR:-}
+      AI_KEYS_SECRET: ${AI_KEYS_SECRET:-}
+      AI_USER_KEY_PROVIDERS: ${AI_USER_KEY_PROVIDERS:-Anthropic}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-Roletrail <no-reply@localhost>}
     ports:
       - "127.0.0.1:${DOCKER_API_PORT:-3001}:3000"
     volumes:
@@ -34,6 +68,8 @@ services:
     environment:
       API_URL: http://api:3000
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
       MODEL: ${MODEL:-gpt-6.1-terra}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health"]

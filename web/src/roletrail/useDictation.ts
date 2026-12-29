@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface Recognition {
   lang: string;
@@ -25,7 +25,7 @@ const errors: Record<string, string> = {
   network: "Speech recognition is unavailable.",
 };
 
-export function useDictation(onText: (text: string) => void) {
+export function useDictation(onText: (text: string) => void, enabled = true) {
   const browser = window as SpeechWindow;
   const Speech = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
   const session = useRef<Recognition | null>(null);
@@ -43,18 +43,39 @@ export function useDictation(onText: (text: string) => void) {
     [],
   );
 
-  function cancel() {
+  const cancel = useCallback(() => {
     const current = session.current;
 
     session.current = null;
     current?.abort();
     setActive(false);
     setStatus("");
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!enabled && session.current) cancel();
+  }, [enabled, cancel]);
+
+  useEffect(() => {
+    const hide = () => {
+      if (document.hidden && session.current) cancel();
+    };
+
+    document.addEventListener("visibilitychange", hide);
+
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, [cancel]);
 
   function toggle() {
+    if (!enabled) return;
+
     if (session.current) {
-      session.current.stop();
+      try {
+        session.current.stop();
+      } catch {
+        cancel();
+        setStatus("Could not finish dictation. " + fallback);
+      }
 
       return;
     }

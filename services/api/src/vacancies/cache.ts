@@ -6,7 +6,8 @@ import { z } from "zod";
 import { vacancyUpdate } from "./types.js";
 
 const cachedVacancy = vacancyUpdate.safeExtend({ id: z.int32().positive() });
-const key = (id: number) => `career:vacancy:${id}`;
+const key = (id: number) =>
+  `${process.env.CACHE_PREFIX ?? ""}career:vacancy:${id}`;
 const ttlSeconds = 60;
 const waitBudgetMs = 350;
 

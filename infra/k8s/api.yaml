@@ -26,6 +26,9 @@ spec:
               memory: 256Mi
           ports:
             - containerPort: 3000
+          envFrom:
+            - secretRef:
+                name: api-settings
           env:
             - name: AI_URL
               value: http://ai:8000

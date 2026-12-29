@@ -1,0 +1,349 @@
+.tracker a:not(.MuiButton-root),
+.sign-in > a,
+header a.demo {
+  color: var(--mint);
+  text-decoration: none;
+  font-size: 12.5px;
+}
+.tracker a:hover,
+.sign-in > a:hover,
+header a.demo:hover {
+  text-decoration: underline;
+}
+.tracker a.company {
+  color: #f2f4f6;
+  font-size: 13.5px;
+}
+.tracker a svg {
+  vertical-align: -2px;
+}
+.tracker a.company:hover {
+  text-decoration: none;
+}
+.tracker .logo {
+  font-style: normal;
+}
+.applications td:first-child {
+  max-width: 340px;
+}
+.tracker .company > span,
+.tracker .company small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+header .account + button {
+  flex: none;
+}
+.pill.Closed {
+  color: var(--muted);
+}
+.sign-in {
+  max-width: 400px;
+  min-height: 100dvh;
+  margin: auto;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+}
+.sign-in .brand {
+  margin: 0;
+}
+.sign-in article {
+  width: 100%;
+  margin: 0;
+  padding: 26px;
+  text-align: center;
+}
+form.fields,
+form.progress {
+  display: grid;
+  gap: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  margin: 22px 0 12px;
+}
+form.fields.two {
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  margin: 8px 0 14px;
+}
+.fields .wide {
+  grid-column: 1 / -1;
+}
+.tracker .heading button svg {
+  color: inherit;
+}
+.start {
+  text-align: center;
+  padding: 56px 20px;
+}
+.start p {
+  color: var(--muted);
+  margin: 8px 0 20px;
+}
+.detail-heading {
+  margin-top: 14px;
+}
+.detail-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.detail-heading p {
+  color: var(--muted);
+  margin-top: 3px;
+}
+.tracker dl {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 13px;
+  margin: 0;
+}
+.tracker dt {
+  color: var(--muted);
+}
+.tracker dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.timeline,
+.versions {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.timeline li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+.timeline li > span:last-child {
+  flex: none;
+}
+.timeline span small {
+  display: block;
+  margin-top: 2px;
+}
+.versions li {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.versions svg {
+  color: var(--muted);
+}
+.versions small {
+  margin-left: auto;
+}
+.description {
+  margin-top: 12px;
+  line-height: 1.6;
+  color: #d4dae2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.add-resume {
+  margin-top: 16px;
+  align-items: flex-start;
+}
+.resume-field,
+.attach {
+  display: grid;
+  gap: 14px;
+}
+.resume-field {
+  gap: 2px;
+  justify-items: start;
+}
+.resume-field > :first-child {
+  width: 100%;
+}
+.attach .MuiFormControl-root:first-of-type {
+  margin-top: 6px;
+}
+.attached {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+.sign-in article > p {
+  color: var(--muted);
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.sign-in .links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+form.progress {
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 12px;
+  margin: 16px 0 0;
+}
+.list-filters {
+  gap: 10px;
+}
+.list-filters .MuiTextField-root {
+  min-width: 128px;
+}
+.corrected > span:first-child {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.numbers td {
+  font-variant-numeric: tabular-nums;
+}
+.plain.link {
+  color: var(--mint);
+}
+.legend button.row {
+  width: 100%;
+}
+.legend button.row:hover {
+  color: white;
+}
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 14px;
+}
+.receipt {
+  color: var(--mint);
+  margin-top: 6px;
+}
+.reply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0 -8px;
+}
+.reply-actions .MuiButton-root {
+  padding: 4px 8px;
+  text-align: left;
+  font-size: 12.5px;
+}
+.reply-actions [role="alert"] {
+  color: #ff988f;
+  margin-left: 8px;
+}
+.tracker > .launch-chat {
+  position: fixed;
+  z-index: 5;
+  right: 16px;
+  bottom: 18px;
+  border-radius: 24px;
+}
+.settings code {
+  color: #d4dae2;
+  overflow-wrap: anywhere;
+}
+form.connection {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  margin: 0;
+}
+.providers button.Mui-disabled {
+  opacity: 0.5;
+}
+@media (max-width: 650px) {
+  form.progress {
+    grid-template-columns: 1fr 1fr;
+  }
+  .list-filters .MuiTextField-root {
+    flex: 1 1 40%;
+  }
+  table.numbers {
+    display: table;
+  }
+  .numbers thead {
+    display: table-header-group;
+  }
+  .numbers tbody {
+    display: table-row-group;
+  }
+  .numbers tbody tr {
+    display: table-row;
+  }
+  .numbers th {
+    white-space: normal;
+  }
+  .numbers td,
+  .numbers td:first-child {
+    display: table-cell;
+    padding: 10px 8px;
+    border-top: 1px solid var(--line);
+  }
+  form.fields.two {
+    grid-template-columns: 1fr;
+  }
+  .applications td:first-child {
+    max-width: none;
+    min-width: 0;
+  }
+  .account {
+    visibility: hidden;
+    width: 0;
+  }
+}
+
+.billing .intervals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.billing .intervals button {
+  padding: 16px;
+  text-align: left;
+  justify-content: flex-start;
+}
+.billing .intervals strong {
+  display: block;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.billing .MuiLinearProgress-root {
+  border-radius: 4px;
+  margin-top: 10px;
+}
+
+.tracker .activity > .row {
+  flex-wrap: wrap;
+}
+.tracker .activity[data-metric="rejection"] .column {
+  background: linear-gradient(#fa9489, #b85551);
+}
+.tracker .activity .MuiNativeSelect-select {
+  padding-block: 6px;
+}
+.zone-settings {
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+.zone-settings .MuiTextField-root {
+  flex: 1 1 225px;
+  min-width: 0;
+  max-width: 100%;
+}
+.resume-item .row {
+  flex-wrap: wrap;
+}
+.resume-item h2 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.resume-actions {
+  gap: 6px;
+}
