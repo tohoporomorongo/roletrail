@@ -2,16 +2,17 @@ name: Tests
 
 on:
   push:
-    branches: [main, 'feature/**', 'fix/**', 'chore/**']
+    branches: ['feature/**', 'fix/**', 'chore/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: tests-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -44,6 +45,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
+      - name: Exercise deployment failures and rollback
+        run: bash infra/release-check.sh
+      - name: Check monitoring configuration and alert rules
+        run: |
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/infra/monitoring:/etc/prometheus:ro" \
+            prom/prometheus:v3.17.0 check config /etc/prometheus/prometheus.yml
       - name: Rehearse a PostgreSQL restore with synthetic data
         run: bash infra/restore-check.sh
       - run: npm run db:seed

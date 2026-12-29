@@ -2,6 +2,14 @@
 
 Track job applications, resume versions and interviews. Review your progress and update applications through chat or voice dictation. The React workspace talks to two NestJS services through one public API.
 
+## Personal deployment
+
+Build a source bundle with `bash infra/package-personal.sh` and follow the [single-owner deployment guide](docs/personal.md). The bundle is in `.artifacts/roletrail-personal.tar.gz`. This configuration uses one private server, an SSH tunnel and PostgreSQL for both data and PDFs.
+
+## Monitoring
+
+Run `npm run monitor` for a local health summary. The personal server supports an optional Prometheus and Grafana stack with `bash infra/personal.sh monitor`. See the [monitoring guide](docs/monitoring.md) for setup, alert rules and log correlation.
+
 ## Quick start
 
 Use Node.js 22.22+ and Docker Compose. Run commands from the repository root.
@@ -318,3 +326,7 @@ Set CLAMD_HOST and optionally CLAMD_PORT (3310 by default) on a private network 
 The API test runner creates a randomly named PostgreSQL schema per integration run, seeds it and drops only that schema on exit. The test role needs CREATE on its test database. Use npm test so the runner sets an isolated search path and vacancy cache prefix. The S3 test checks the schema before trying cleanup.
 
 Run `bash infra/restore-check.sh` with Docker and the local postgres:16-alpine image. The check uses a network-isolated disposable container, in-memory storage and synthetic rows. It dumps and restores a separate database, then verifies linked records and a PDF checksum. Production recovery still requires scheduled encrypted backups, the matching object store, a securely preserved AI_KEYS_SECRET and rehearsals with those backups.
+
+## Continuous deployment
+
+See [Roletrail releases](docs/deployment.md) for GitHub Actions, Lightsail setup and rollback.

@@ -1,0 +1,92 @@
+name: Deploy Roletrail
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/format.yml
+  lint:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/lint.yml
+  types:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/typecheck.yml
+  tests:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/tests.yml
+  build:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    needs: [format, lint, types, tests, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: [api, ai]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY-$SERVICE:$GITHUB_SHA"
+          docker build -f "services/$SERVICE/Dockerfile" -t "$image" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Publish revision
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: roletrail-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Deploy the current main revision over SSH
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_KEY: ${{ secrets.ROLETRAIL_DEPLOY_KEY }}
+          KNOWN_HOST: ${{ secrets.ROLETRAIL_KNOWN_HOST }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "Superseded by $head, skipping deploy."
+            exit 0
+          fi
+          umask 077
+          key="$RUNNER_TEMP/deploy-key"
+          hosts="$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "${DEPLOY_KEY:?Missing deployment key}" > "$key"
+          printf '%s\n' "${KNOWN_HOST:?Missing SSH host key}" > "$hosts"
+          host=${KNOWN_HOST%% *}
+          [[ "$host" =~ ^[0-9.]+$ ]]
+          printf '%s\n' "$GITHUB_SHA" "$GITHUB_ACTOR" "$GH_TOKEN" |
+            ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" "ubuntu@$host" deploy
