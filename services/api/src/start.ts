@@ -19,7 +19,7 @@ async function shutdown() {
 
 try {
   await app.listen(PORT, HOST);
-  console.log(`Career Assistant · http://${HOST}:${PORT}`);
+  console.log(`Roletrail · http://${HOST}:${PORT}`);
 
   for (const signal of ["SIGINT", "SIGTERM"] as const)
     process.once(signal, shutdown);

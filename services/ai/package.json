@@ -1,5 +1,5 @@
 {
-  "name": "@career-assistant/ai",
+  "name": "@roletrail/ai",
   "private": true,
   "scripts": {
     "dev": "node --watch --import tsx src/start.ts",

@@ -1,5 +1,5 @@
 {
-  "name": "career-assistant",
+  "name": "roletrail",
   "private": true,
   "workspaces": [
     "services/api",

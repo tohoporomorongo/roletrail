@@ -70,6 +70,9 @@ web_modules/
 .env.*
 !.env.example
 
+# Private development notes
+/docs/roletrail-handoff.md
+
 # parcel-bundler cache (https://parceljs.org/)
 .cache
 .parcel-cache

@@ -75,7 +75,7 @@ export function App() {
               </linearGradient>
             </defs>
           </svg>
-          Career Assistant
+          Roletrail
         </h1>
         <button
           className="resume-link"

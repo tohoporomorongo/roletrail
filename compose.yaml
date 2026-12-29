@@ -10,7 +10,7 @@ services:
       MP_MAX_AGE: "1h"
 
   api:
-    image: career-assistant-api:local
+    image: roletrail-api:local
     build:
       context: .
       dockerfile: services/api/Dockerfile
@@ -61,7 +61,7 @@ services:
       start_period: 5s
 
   ai:
-    image: career-assistant-ai:local
+    image: roletrail-ai:local
     build:
       context: .
       dockerfile: services/ai/Dockerfile

@@ -1,6 +1,6 @@
-# Career Assistant
+# Roletrail
 
-Explore software jobs, compare your resume with a posting, and practice for interviews. The React workspace talks to two NestJS services through one public API.
+Track job applications, resume versions and interviews. Review your progress and update applications through chat or voice dictation. The React workspace talks to two NestJS services through one public API.
 
 ## Quick start
 
@@ -14,12 +14,10 @@ cp -n .env.example .env
 Set `CAREER_DB_PASSWORD` in the root `.env` before starting PostgreSQL. Set `OPENAI_API_KEY` and `MODEL` to use chat and resume comparisons. Choose a model that supports the Responses API, streaming, function calls and structured outputs. Never put server credentials in the web workspace or Vite variables.
 
 ```sh
-docker compose up -d --wait db redis
-npm run db:seed
-npm run dev
+npm run roletrail
 ```
 
-Open [Career Assistant](http://127.0.0.1:3000). The dev command builds React and watches both NestJS services. For React hot reload run `npm run dev:web` in another terminal and use [Vite](http://127.0.0.1:5173). Its dev proxy sends API requests to port 3000.
+Use [Roletrail with hot reload](http://127.0.0.1:4317/). To serve compiled assets instead, stop this command and run `npm run dev`. Open [Roletrail](http://127.0.0.1:3000/roletrail/) or the [vacancy explorer](http://127.0.0.1:3000/). The dev command builds React and watches both NestJS services. For React hot reload run `npm run dev:web` in another terminal and use [Vite](http://127.0.0.1:5173). Its dev proxy sends API requests to port 3000.
 
 - `npm start` builds all three workspaces and starts both compiled NestJS servers.
 - `npm run build` compiles the services into `services/api/dist` and `services/ai/dist` and bundles the UI in `web/dist`.
@@ -105,11 +103,13 @@ GitHub Actions runs six workflows on pushes to `main`, `feature/**`, `fix/**` an
 
 ## Local Kubernetes with kind
 
+The scripts default to a cluster named `roletrail`. To reuse an existing cluster, set `KIND_CLUSTER` to its name, skip cluster creation and use the corresponding kubectl context. The PostgreSQL database name stays unchanged to preserve existing installations.
+
 On macOS, use Docker Desktop, kind, kubectl and Node.js 22+. Keep the seeded Compose database running. The local and cluster API instances write to the same PostgreSQL instance via port 5432. From the repository root, create the cluster once:
 
 ```sh
 docker compose up -d --wait db redis
-kind create cluster --name career-assistant --config infra/k8s/kind.yaml --wait 120s
+kind create cluster --name roletrail --config infra/k8s/kind.yaml --wait 120s
 bash infra/k8s/metrics.sh
 ```
 
@@ -118,7 +118,7 @@ Build and deploy after code changes:
 ```sh
 docker compose build api ai
 bash infra/k8s/deploy.sh
-kubectl --context kind-career-assistant get pods,services
+kubectl --context kind-roletrail get pods,services
 curl http://127.0.0.1:3002/health
 curl 'http://127.0.0.1:3002/api/vacancies?city=Sydney'
 ```
@@ -127,7 +127,7 @@ The script loads both local images into kind, copies the resume into a ConfigMap
 
 The AI service uses a separate ClusterIP and one replica. Its health check verifies the process without calling OpenAI. The API liveness probe calls `/live` to check the HTTP process. Readiness uses `/health` to verify PostgreSQL access before routing traffic. Rebuild the image before applying a manifest that introduces a new probe.
 
-Watch an update with `kubectl --context kind-career-assistant get pods -l app=api -w`. Use distinct image tags for releases and keep both images in kind. A rollback restores the previous pod template, so reusing a tag can cause the same code to run again.
+Watch an update with `kubectl --context kind-roletrail get pods -l app=api -w`. Use distinct image tags for releases and keep both images in kind. A rollback restores the previous pod template, so reusing a tag can cause the same code to run again.
 
 ### Local Nginx gateway
 
@@ -147,11 +147,11 @@ At idle, one replica is expected. Run the load test below in a second terminal t
 
 The [API autoscaler](infra/k8s/hpa.yaml) manages 1–5 replicas. Its target is 60% of the 50m CPU request, averaging 30m per pod. Scale-down uses a 30-second stabilization window for local testing. Metric sampling and controller checks add time.
 
-Run `kubectl --context kind-career-assistant get hpa api -w` in one terminal. In another, run `node infra/k8s/load.mjs` for one minute of local vacancy reads. Watch the replica count after the test ends. Use `kubectl --context kind-career-assistant describe hpa api` for scaling events and `kubectl --context kind-career-assistant top pods` for current usage.
+Run `kubectl --context kind-roletrail get hpa api -w` in one terminal. In another, run `node infra/k8s/load.mjs` for one minute of local vacancy reads. Watch the replica count after the test ends. Use `kubectl --context kind-roletrail describe hpa api` for scaling events and `kubectl --context kind-roletrail top pods` for current usage.
 
 The Metrics Server setup is specific to this single-node kind cluster. It trusts the local kubelet certificate and connects by node hostname. Rerun `bash infra/k8s/metrics.sh` if the node IP or certificate changes.
 
-To remove this local cluster and its resources, run `kind delete cluster --name career-assistant`. Compose and its database volume stay in place.
+To remove this local cluster and its resources, run `kind delete cluster --name roletrail`. Compose and its database volume stay in place.
 
 ## Local PostgreSQL
 

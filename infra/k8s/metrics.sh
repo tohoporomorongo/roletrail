@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-node=career-assistant-control-plane
+cluster=${KIND_CLUSTER:-roletrail}
+node="$cluster-control-plane"
 kube() {
-  kubectl --context kind-career-assistant "$@"
+  kubectl --context "kind-$cluster" "$@"
 }
 
 # The single kind node's kubelet certificate covers its hostname only.

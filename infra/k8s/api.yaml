@@ -15,7 +15,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: api
-          image: career-assistant-api:local
+          image: roletrail-api:local
           imagePullPolicy: Never
           resources:
             requests:

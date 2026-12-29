@@ -1,5 +1,5 @@
 {
-  "name": "@career-assistant/api",
+  "name": "@roletrail/api",
   "private": true,
   "scripts": {
     "mail:demo": "node --import tsx local-mail.mjs",

@@ -5,4 +5,4 @@ const app = await createAiApp();
 
 app.enableShutdownHooks();
 await app.listen(PORT, HOST);
-console.log(`Career AI · http://${HOST}:${PORT}`);
+console.log(`Roletrail AI · http://${HOST}:${PORT}`);

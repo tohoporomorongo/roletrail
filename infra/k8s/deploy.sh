@@ -2,13 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-cluster=career-assistant
+cluster=${KIND_CLUSTER:-roletrail}
 kube() {
   kubectl --context "kind-$cluster" "$@"
 }
 
 kube get nodes
-kind load docker-image career-assistant-api:local career-assistant-ai:local --name "$cluster"
+kind load docker-image roletrail-api:local roletrail-ai:local --name "$cluster"
 
 # Pass only the required settings through stdin, never through CLI arguments.
 node --env-file=.env --input-type=module <<'JS' | kube apply --server-side -f -
