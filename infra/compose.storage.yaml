@@ -1,6 +1,6 @@
 services:
   storage:
-    image: chrislusf/seaweedfs:4.59
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
     entrypoint: ["weed"]
     command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0"]
     env_file: .env.storage

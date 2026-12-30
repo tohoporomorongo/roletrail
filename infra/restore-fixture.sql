@@ -19,6 +19,7 @@ WITH owner AS (
 INSERT INTO application_events (owner_id, application_id, type, next, source, occurred_at)
 SELECT owner_id, id, 'created', '{"stage":"Applied"}', 'manual', now() FROM application;
 
+RESET ROLE;
 CREATE VIEW restore_probe AS
 SELECT u.id, u.email, a.id AS job, a.role, a.stage, e.id AS event, e.next,
        r.label, v.id AS resume_version, v.version, v.checksum

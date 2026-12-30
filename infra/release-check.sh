@@ -14,6 +14,13 @@ echo "$1" >> events
 [[ $FAIL != backup ]]
 SH
 flock() { return 0; }
+gh() {
+  case "$1" in
+    api) [[ $FAIL == stale ]] || echo "$REV" ;;
+    attestation) [[ $FAIL != provenance && "$*" == *"@sha256:"* && "$*" == *"--source-digest $REV"* ]] ;;
+    *) return 1 ;;
+  esac
+}
 docker() {
   echo "$*" >> events
   case "$*" in
@@ -33,12 +40,15 @@ curl() {
   fi
   echo '<title>Roletrail</title>'
 }
-export -f docker curl flock
-for scenario in ok pull backup schema health invalid; do
+export -f gh docker curl flock
+digest="sha256:$(printf "%064d" 1)"
+for scenario in ok stale provenance malformed pull backup schema health invalid; do
   : > events
   revision=$REV
   if [[ $scenario == invalid ]]; then revision='bad-input'; fi
-  if printf '%s\n' "$revision" actor dummy | FAIL=$scenario bash run.sh; then
+  api_digest=$digest
+  if [[ $scenario == malformed ]]; then api_digest=latest; fi
+  if printf '%s\n' v2 "$revision" actor dummy "$api_digest" "$digest" | FAIL=$scenario bash run.sh; then
     [[ $scenario == ok ]]
   else
     [[ $scenario != ok ]]
@@ -53,7 +63,8 @@ for scenario in ok pull backup schema health invalid; do
       for service in api ai; do
         grep -q "tag old-roletrail-personal-$service-1 roletrail-personal-$service:latest" events
       done ;;
-    invalid) [[ ! -s events ]] ;;
+    invalid|malformed) [[ ! -s events ]] ;;
+    stale|provenance) if grep -Eq " pull | psql | up " events; then exit 1; fi ;;
     *) if grep -q ' up ' events; then exit 1; fi ;;
   esac
   echo "Passed: $scenario"

@@ -47,7 +47,11 @@ function resolveKey(request: Connection, personal: string | undefined) {
     .find((c) => c.provider === request.provider)
     ?.models.some((m) => m.id === request.model);
   const key =
-    request.keySource === "user" ? personal : keys[request.provider]();
+    request.keySource === "user"
+      ? personal
+      : request.provider === "OpenAI"
+        ? keys.OpenAI()
+        : keys.Anthropic();
 
   if (!key || !known)
     throw new ServiceUnavailableException(
@@ -94,7 +98,7 @@ class IntentsController {
     const { provider, model } = request.data;
 
     try {
-      await verifiers[provider]({
+      await (provider === "OpenAI" ? verifiers.OpenAI : verifiers.Anthropic)({
         key: resolveKey(request.data, personal),
         model,
         signal: abortable(res, 15000),
@@ -132,7 +136,7 @@ class IntentsController {
 
     try {
       const result = await observeInference(provider, () =>
-        adapters[provider]({
+        (provider === "OpenAI" ? adapters.OpenAI : adapters.Anthropic)({
           key,
           model,
           instructions,

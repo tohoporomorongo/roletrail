@@ -27,3 +27,5 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -f services/${{ matrix.service }}/Dockerfile -t roletrail-${{ matrix.service }}:ci .
+      - name: Scan runtime image
+        run: bash infra/scan-image.sh roletrail-${{ matrix.service }}:ci

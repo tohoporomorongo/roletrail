@@ -11,7 +11,7 @@ x-telemetry: &telemetry
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
     logging: *logging
     environment:
@@ -27,7 +27,7 @@ services:
       retries: 20
 
   redis:
-    image: redis:8-alpine
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     restart: unless-stopped
     logging: *logging
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
@@ -77,7 +77,8 @@ services:
       OWNER_TIME_ZONE: ${PERSONAL_TIME_ZONE:-UTC}
       AI_SERVICE_TOKEN: ${PERSONAL_SERVICE_TOKEN:?Run personal.sh init}
       AI_KEYS_SECRET: ${PERSONAL_KEYS_SECRET:?Run personal.sh init}
-      CAREER_DB_PASSWORD: ${PERSONAL_DB_PASSWORD:?Run personal.sh init}
+      CAREER_DB_USER: roletrail_app
+      CAREER_DB_PASSWORD: ${PERSONAL_APP_PASSWORD:?Run personal.sh init or upgrade-db}
       CAREER_DB_HOST: db
       REDIS_URL: redis://redis:6379
       AI_URL: http://ai:8000
