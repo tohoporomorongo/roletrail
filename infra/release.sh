@@ -2,16 +2,23 @@
 # Install as a root-owned SSH forced command. Never evaluate client commands.
 set -euo pipefail
 umask 077
+export PATH="/usr/local/lib/roletrail:$PATH"
 cd /home/ubuntu/roletrail
 exec 9>/run/lock/roletrail-release.lock
 flock -n 9 || { echo "Deployment already running" >&2; exit 1; }
 
+IFS= read -rt 15 protocol
+[[ $protocol == v2 ]] || exit 2
 IFS= read -rt 15 revision
 IFS= read -rt 15 actor
 IFS= read -rt 15 token
+IFS= read -rt 15 api_digest
+IFS= read -rt 15 ai_digest
+[[ $api_digest =~ ^sha256:[0-9a-f]{64}$ && $ai_digest =~ ^sha256:[0-9a-f]{64}$ ]] || exit 2
 [[ $revision =~ ^[0-9a-f]{40}$ && $actor =~ ^[a-zA-Z0-9_-]+(\[bot\])?$ && -n $token ]] || exit 2
 
-registry=ghcr.io/tohoporomorongo/roletrail
+repo=tohoporomorongo/roletrail
+registry=ghcr.io/$repo
 project=roletrail-personal
 compose() {
   docker compose -p "$project" --env-file .env.personal -f compose.personal.yaml "$@"
@@ -44,17 +51,30 @@ trap 'exit 1' HUP TERM INT
 
 # Keep the job-scoped registry credential off the persistent Docker config.
 printf '%s' "$token" | docker --config "$work" login ghcr.io -u "$actor" --password-stdin
-unset token
+verify() {
+  GH_TOKEN="$token" GH_CONFIG_DIR="$work/gh" DOCKER_CONFIG="$work" gh "$@"
+}
+current_main() {
+  [[ $(verify api "repos/$repo/commits/main" --jq .sha) == "$revision" ]]
+}
+current_main
 for service in api ai; do
-  image="$registry-$service:$revision"
+  digest=$api_digest
+  if [[ $service == ai ]]; then digest=$ai_digest; fi
+  image="$registry-$service@$digest"
+  verify attestation verify "oci://$image" --repo "$repo" \
+    --signer-workflow "$repo/.github/workflows/deploy.yml" \
+    --source-ref refs/heads/main --source-digest "$revision" --deny-self-hosted-runners
   docker --config "$work" pull -q "$image"
   [[ $(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image") == "$revision" ]]
 done
+current_main
+unset token
 docker --config "$work" logout ghcr.io
 
 # Pin local IDs for activation, including the first rollback from a locally built release.
-api=$(docker image inspect -f '{{.Id}}' "$registry-api:$revision")
-ai=$(docker image inspect -f '{{.Id}}' "$registry-ai:$revision")
+api=$(docker image inspect -f '{{.Id}}' "$registry-api@$api_digest")
+ai=$(docker image inspect -f '{{.Id}}' "$registry-ai@$ai_digest")
 docker tag "$old_api" "$project-api:previous"
 docker tag "$old_ai" "$project-ai:previous"
 docker run --rm --network none --entrypoint cat "$api" /app/infra/schema.sql > "$work/schema.sql"

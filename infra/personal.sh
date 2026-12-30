@@ -11,6 +11,18 @@ compose_personal() {
   docker compose "${args[@]}" "$@"
 }
 
+apply_schema() {
+  local password
+  password=$(sed -n 's/^PERSONAL_APP_PASSWORD=//p' .env.personal)
+  [[ $password =~ ^[0-9a-f]{64}$ ]] || { echo "Invalid runtime password configuration" >&2; return 1; }
+  {
+    printf '%s\n' "\set runtime_password $password"
+    cat infra/schema.sql
+    echo
+    cat infra/runtime-role.sql
+  } | compose_personal exec -T db psql -X -1 -v ON_ERROR_STOP=1 -U career -d career_assistant
+}
+
 case "${1:-}" in
   init)
     if [[ -e .env.personal ]]; then
@@ -27,6 +39,7 @@ case "${1:-}" in
 PERSONAL_EMAIL=$email
 PERSONAL_TIME_ZONE=UTC
 PERSONAL_DB_PASSWORD=$db_password
+PERSONAL_APP_PASSWORD=$(openssl rand -hex 32)
 PERSONAL_SERVICE_TOKEN=$service_token
 PERSONAL_KEYS_SECRET=$keys_secret
 PERSONAL_OPENAI_KEY=
@@ -34,11 +47,20 @@ PERSONAL_ANTHROPIC_KEY=
 SETTINGS
     echo "Saved .env.personal. Keep a private backup of this file."
     ;;
+  upgrade-db)
+    test -s .env.personal
+    if ! grep -q '^PERSONAL_APP_PASSWORD=' .env.personal; then
+      password=$(openssl rand -hex 32)
+      printf '\nPERSONAL_APP_PASSWORD=%s\n' "$password" >> .env.personal
+    fi
+    bash infra/personal.sh backup
+    apply_schema
+    ;;
   up)
     compose_personal config --quiet
     compose_personal build api ai
     compose_personal up -d --wait db redis
-    compose_personal exec -T db psql -X -1 -v ON_ERROR_STOP=1 -U career -d career_assistant < infra/schema.sql
+    apply_schema
     compose_personal up -d --wait
     echo "Roletrail is listening on 127.0.0.1:3030. For first use run bash infra/personal.sh owner"
     ;;
@@ -65,12 +87,20 @@ SETTINGS
     mkdir -p .personal-backups
     file=".personal-backups/roletrail-$(date -u +%Y%m%dT%H%M%SZ).dump"
     set -C
-    compose_personal exec -T db pg_dump -Fc -U career career_assistant > "$file.partial"
-    compose_personal exec -T db pg_restore --list < "$file.partial" > /dev/null
+    if [[ -d /etc/roletrail ]]; then
+      file="$file.age"
+      compose_personal exec -T db pg_dump -Fc -U career career_assistant |
+        age -R /etc/roletrail/backup.pub > "$file.partial"
+      age -d -i /etc/roletrail/backup.key "$file.partial" |
+        { compose_personal exec -T db pg_restore --list >/dev/null && cat >/dev/null; }
+    else
+      compose_personal exec -T db pg_dump -Fc -U career career_assistant > "$file.partial"
+      compose_personal exec -T db pg_restore --list < "$file.partial" > /dev/null
+    fi
     mv -n "$file.partial" "$file"
     echo "Backup saved to $file"
     ;;
   status) compose_personal ps ;;
   stop) compose_personal stop ;;
-  *) echo "Usage: bash infra/personal.sh init|up|owner|reset|backup|monitor|logs|status|stop" >&2; exit 1 ;;
+  *) echo "Usage: bash infra/personal.sh init|upgrade-db|up|owner|reset|backup|monitor|logs|status|stop" >&2; exit 1 ;;
 esac

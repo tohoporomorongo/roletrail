@@ -1,0 +1,11 @@
+[Unit]
+Description=Encrypted local Roletrail PostgreSQL backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/ubuntu/roletrail
+UMask=0077
+ExecStartPre=/usr/bin/test -s /etc/roletrail/backup.pub
+ExecStart=/usr/bin/flock -w 600 /run/lock/roletrail-release.lock /bin/bash infra/personal.sh backup
