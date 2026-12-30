@@ -19,6 +19,10 @@ COPY --from=build /app/services/api/dist services/api/dist
 COPY --from=build /app/web/dist web/dist
 COPY --from=build /app/web/roletrail/dist web/roletrail/dist
 COPY infra/schema.sql infra/schema.sql
+# Runtime uses node directly. Remove bundled package managers and their dependencies.
+RUN apk upgrade --no-cache && \
+    rm -rf /usr/local/lib/node_modules /opt/yarn-* && \
+    rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 USER node
 EXPOSE 3000
 CMD ["node", "services/api/dist/start.js"]

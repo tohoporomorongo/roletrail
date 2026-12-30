@@ -87,8 +87,16 @@ SETTINGS
     mkdir -p .personal-backups
     file=".personal-backups/roletrail-$(date -u +%Y%m%dT%H%M%SZ).dump"
     set -C
-    compose_personal exec -T db pg_dump -Fc -U career career_assistant > "$file.partial"
-    compose_personal exec -T db pg_restore --list < "$file.partial" > /dev/null
+    if [[ -d /etc/roletrail ]]; then
+      file="$file.age"
+      compose_personal exec -T db pg_dump -Fc -U career career_assistant |
+        age -R /etc/roletrail/backup.pub > "$file.partial"
+      age -d -i /etc/roletrail/backup.key "$file.partial" |
+        { compose_personal exec -T db pg_restore --list >/dev/null && cat >/dev/null; }
+    else
+      compose_personal exec -T db pg_dump -Fc -U career career_assistant > "$file.partial"
+      compose_personal exec -T db pg_restore --list < "$file.partial" > /dev/null
+    fi
     mv -n "$file.partial" "$file"
     echo "Backup saved to $file"
     ;;
